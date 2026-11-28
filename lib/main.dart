@@ -494,6 +494,29 @@ class DB {
       return txn.insert('collections', {'customer_id':customerId,'amount':amount,'note':note.trim(),'created':DateTime.now().toIso8601String()});
     }));
   }
+  Future<int> updateCollection(int customerId, int collectionId, int amount, String note) async {
+    if (amount <= 0) throw Exception('أدخل مبلغ تحصيل صحيح');
+    if (note.trim().isEmpty) throw Exception('اكتب بيان التحصيل لتسهيل المراجعة');
+    return _guardedWrite('collection-edit:$collectionId', () async {
+      final db = await database;
+      return db.transaction((txn) async {
+        final target = await txn.query('collections',where:'id=? AND customer_id=?',whereArgs:[collectionId,customerId],limit:1);
+        if (target.isEmpty) throw Exception('التحصيل غير موجود في حساب هذا العميل');
+        final sales = await txn.query('sales',where:'customer_id=?',whereArgs:[customerId]);
+        final receipts = await txn.query('collections',where:'customer_id=?',whereArgs:[customerId]);
+        final invoiceTotals = sales.map((r)=>r['total'] as num).toList();
+        final invoicePaid = sales.map((r)=>r['paid'] as num).toList();
+        final receiptAmounts = receipts.map((r)=>r['amount'] as num).toList();
+        if (!customerCollectionLedgerIntegrityAllowed(invoiceTotals,invoicePaid,receiptAmounts)) {
+          throw Exception('تعذر تعديل التحصيل؛ يوجد خلل في سجل حساب العميل. راجع السجل أولاً.');
+        }
+        final outstanding = sales.fold<num>(0,(sum,r)=>sum+(r['total'] as num)-(r['paid'] as num));
+        final otherReceipts = receipts.where((r)=>(r['id'] as int)!=collectionId).fold<num>(0,(sum,r)=>sum+(r['amount'] as num));
+        if (!collectionAmountAllowed(outstanding-otherReceipts,amount)) throw Exception('المبلغ الجديد أكبر من الرصيد المتاح للتحصيل');
+        return txn.update('collections',{'amount':amount,'note':note.trim()},where:'id=? AND customer_id=?',whereArgs:[collectionId,customerId]);
+      });
+    });
+  }
   Future<Map<String,num>> totals() async {
     final db=await database;
     final salesTotals=(await db.rawQuery('SELECT COALESCE(SUM(total),0) total,COALESCE(SUM(paid),0) paid,COALESCE(SUM(kg),0) weight FROM sales')).first;
