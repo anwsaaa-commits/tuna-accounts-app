@@ -107,6 +107,13 @@ void main() {
       expect(customerInvoiceEditCollectionCoverageAllowed(5000, 5000, 3000, 2999.99995), isTrue);
       expect(customerInvoiceEditCollectionCoverageAllowed(5000, 5000, 3000, 2999.99), isFalse);
     });
+
+    test('invoice edit collection coverage tolerance boundary is explicit', () {
+      expect(customerInvoiceEditCollectionCoverageAllowed(5000, 5000, 3000, 2999.9999), isTrue);
+      expect(customerInvoiceEditCollectionCoverageAllowed(5000, 5000, 3000, 2999.999899), isFalse);
+      expect(customerInvoiceEditCollectionCoverageAllowed(5000, 0, 5000.0001, 0), isTrue);
+      expect(customerInvoiceEditCollectionCoverageAllowed(5000, 0, 5000.000101, 0), isFalse);
+    });
     test('rejects invalid or non-finite ledger values', () {
       expect(customerInvoiceEditCollectionCoverageAllowed(-1, 0, 0, 1), isFalse);
       expect(customerInvoiceEditCollectionCoverageAllowed(10000, 10001, 0, 1), isFalse);
