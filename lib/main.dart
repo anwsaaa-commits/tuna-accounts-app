@@ -1615,7 +1615,7 @@ class _CustomerLedgerState extends State<CustomerLedger>{
                   return Column(
                     children: receiptSnapshot.data!.map((receipt) => ListTile(
                       title: Text(money(receipt['amount'] as num)),
-                      subtitle: Text(receipt['note'] as String? ?? ''),
+                      subtitle: Text('${receipt['note'] as String? ?? ''}\\n${dateLabel(receipt['created'] as String)}'),
                       trailing: PopupMenuButton<String>(
                         onSelected:(action)async{
                           if(action=='edit'){await editReceipt(receipt);return;}
