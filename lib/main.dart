@@ -476,7 +476,8 @@ class DB {
     final salesTotals=(await db.rawQuery('SELECT COALESCE(SUM(total),0) total,COALESCE(SUM(paid),0) paid,COALESCE(SUM(kg),0) weight FROM sales')).first;
     final collections=(await db.rawQuery('SELECT COALESCE(SUM(amount),0) total FROM collections')).first['total'] as num;
     final due=(await db.rawQuery('SELECT COALESCE(SUM(total-paid),0) total FROM sales')).first['total'] as num;
-    final debtIntegrityOk=globalCustomerDebtIntegrityAllowed(due,collections);
+    final orphanCollections=(await db.rawQuery('SELECT COUNT(*) count FROM collections c LEFT JOIN customers cu ON cu.id=c.customer_id WHERE cu.id IS NULL')).first['count'] as num;
+    final debtIntegrityOk=globalCustomerDebtIntegrityAllowed(due,collections,orphanCollections:orphanCollections);
     final batches=await db.query('private_batches',orderBy:'created ASC,id ASC');
     final sales=await db.query('sales');
     final saleAllocations=await db.query('sale_batch_allocations');
