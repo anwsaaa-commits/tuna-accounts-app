@@ -1530,6 +1530,32 @@ class _CustomerLedgerState extends State<CustomerLedger>{
     final amount=TextEditingController(),note=TextEditingController();
     await showDialog<void>(context:context,builder:(ctx)=>AlertDialog(title:const Text('تحصيل من العميل'),content:Column(mainAxisSize:MainAxisSize.min,children:[TextField(controller:amount,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'المبلغ')),TextField(controller:note,decoration:const InputDecoration(labelText:'ملاحظات'))]),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('إلغاء')),FilledButton(onPressed:()async{try{await DB.instance.collect(id,int.parse(amount.text),note.text);if(ctx.mounted)Navigator.pop(ctx);if(mounted)setState(load);}catch(e){showMessage(ctx,e.toString());}},child:const Text('حفظ'))]));
   }
+  Future<void> editReceipt(Map<String,Object?> receipt) async {
+    final amount=TextEditingController(text:(receipt['amount'] as num).toString());
+    final note=TextEditingController(text:receipt['note'] as String? ?? '');
+    try {
+      await showDialog<void>(context:context,builder:(ctx)=>AlertDialog(
+        title:const Text('تعديل التحصيل'),
+        content:Column(mainAxisSize:MainAxisSize.min,children:[
+          TextField(controller:amount,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'المبلغ الجديد')),
+          TextField(controller:note,decoration:const InputDecoration(labelText:'بيان التحصيل')),
+        ]),
+        actions:[
+          TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('إلغاء')),
+          FilledButton(onPressed:()async{
+            final value=int.tryParse(amount.text.trim());
+            if(value==null||value<=0){showMessage(ctx,'أدخل مبلغًا صحيحًا أكبر من صفر');return;}
+            if(note.text.trim().isEmpty){showMessage(ctx,'اكتب بيان التحصيل');return;}
+            try{
+              await DB.instance.updateCollection(id,receipt['id'] as int,value,note.text);
+              if(ctx.mounted)Navigator.pop(ctx);
+              if(mounted)setState(load);
+            }catch(e){showMessage(ctx,e.toString().replaceFirst('Exception: ',''));}
+          },child:const Text('حفظ التعديل')),
+        ],
+      ));
+    } finally {amount.dispose();note.dispose();}
+  }
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -1585,23 +1611,24 @@ class _CustomerLedgerState extends State<CustomerLedger>{
                     children: receiptSnapshot.data!.map((receipt) => ListTile(
                       title: Text(money(receipt['amount'] as num)),
                       subtitle: Text(receipt['note'] as String? ?? ''),
-                      trailing: IconButton(
-                        tooltip: 'حذف التحصيل',
-                        icon: const Icon(Icons.delete_outline,color:Colors.red),
-                        onPressed: () async {
-                          final confirmed = await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
-                            title:const Text('تأكيد حذف التحصيل'),
-                            content:Text('سيتم حذف تحصيل ${money(receipt['amount'] as num)} وإعادة المبلغ إلى الدين المستحق. هل تريد المتابعة؟'),
-                            actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('إلغاء')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),style:FilledButton.styleFrom(backgroundColor:Colors.red),child:const Text('حذف'))],
-                          ));
-                          if(confirmed!=true) return;
-                          try {
-                            await DB.instance.deleteCollection(id,receipt['id'] as int);
-                            if(mounted)setState(load);
-                          } catch(e) {
-                            if(mounted)showMessage(context,e.toString());
+                      trailing: PopupMenuButton<String>(
+                        onSelected:(action)async{
+                          if(action=='edit'){await editReceipt(receipt);return;}
+                          if(action=='delete'){
+                            final confirmed=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+                              title:const Text('تأكيد حذف التحصيل'),
+                              content:Text('سيتم حذف تحصيل ${money(receipt['amount'] as num)} وإعادة المبلغ إلى الدين المستحق. هل تريد المتابعة؟'),
+                              actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('إلغاء')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),style:FilledButton.styleFrom(backgroundColor:Colors.red),child:const Text('حذف'))],
+                            ));
+                            if(confirmed!=true)return;
+                            try{await DB.instance.deleteCollection(id,receipt['id'] as int);if(mounted)setState(load);}
+                            catch(e){if(mounted)showMessage(context,e.toString().replaceFirst('Exception: ',''));}
                           }
                         },
+                        itemBuilder:(_)=>const [
+                          PopupMenuItem(value:'edit',child:Text('تعديل التحصيل')),
+                          PopupMenuItem(value:'delete',child:Text('حذف التحصيل')),
+                        ],
                       ),
                     )).toList(),
                   );
