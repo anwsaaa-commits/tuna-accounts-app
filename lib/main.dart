@@ -166,6 +166,11 @@ bool collectionAmountAllowed(num outstanding, num amount) {
   return amount <= outstanding;
 }
 
+bool collectionEditAmountAllowed(num outstanding, num otherReceipts, num newAmount) {
+  if (!outstanding.isFinite || !otherReceipts.isFinite || outstanding < 0 || otherReceipts < 0 || otherReceipts > outstanding) return false;
+  return collectionAmountAllowed(outstanding - otherReceipts, newAmount);
+}
+
 bool customerInvoiceEditCollectionCoverageAllowed(num totalOutstanding, num oldInvoiceOutstanding, num collected, num newInvoiceOutstanding, {double tolerance=0.0001}) {
   if (!totalOutstanding.isFinite || !oldInvoiceOutstanding.isFinite || !collected.isFinite || !newInvoiceOutstanding.isFinite ||
       totalOutstanding < 0 || oldInvoiceOutstanding < 0 || collected < 0 || newInvoiceOutstanding < 0 ||
@@ -512,7 +517,7 @@ class DB {
         }
         final outstanding = sales.fold<num>(0,(sum,r)=>sum+(r['total'] as num)-(r['paid'] as num));
         final otherReceipts = receipts.where((r)=>(r['id'] as int)!=collectionId).fold<num>(0,(sum,r)=>sum+(r['amount'] as num));
-        if (!collectionAmountAllowed(outstanding-otherReceipts,amount)) throw Exception('المبلغ الجديد أكبر من الرصيد المتاح للتحصيل');
+        if (!collectionEditAmountAllowed(outstanding,otherReceipts,amount)) throw Exception('المبلغ الجديد أكبر من الرصيد المتاح للتحصيل');
         return txn.update('collections',{'amount':amount,'note':note.trim()},where:'id=? AND customer_id=?',whereArgs:[collectionId,customerId]);
       });
     });
