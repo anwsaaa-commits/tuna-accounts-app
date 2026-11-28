@@ -33,6 +33,12 @@ void main() {
     test('allows deleting fully paid invoice with pooled receipts', () {
       expect(invoiceDeletionAllowed(8000, 0, 8000), isTrue);
     });
+    test('pooled receipts are covered by the remaining debt after deleting an invoice', () {
+      expect(invoiceDeletionAllowed(2000,1000,1000),isTrue);
+      expect(invoiceDeletionAllowed(2000,1000,1000.00001),isFalse);
+      expect(invoiceDeletionAllowed(2000,0,2000),isTrue);
+      expect(invoiceDeletionAllowed(2000,2000,0),isTrue);
+    });
     test('rejects invalid or inconsistent deletion balances', () {
       expect(invoiceDeletionAllowed(-1, 0, 0), isFalse);
       expect(invoiceDeletionAllowed(100, 101, 10), isFalse);
