@@ -586,6 +586,15 @@ class DB {
         if (rows.isEmpty) throw Exception('التحصيل غير موجود في حساب هذا العميل');
         final amount = rows.first['amount'] as num;
         if (!amount.isFinite || amount <= 0) throw Exception('بيانات التحصيل غير سليمة؛ لا يمكن حذفه');
+        // Refuse receipt deletion while the customer's full ledger is corrupt.
+        final customerSales = await txn.query('sales',where:'customer_id=?',whereArgs:[customerId]);
+        final customerCollections = await txn.query('collections',where:'customer_id=?',whereArgs:[customerId]);
+        final invoiceTotals = customerSales.map((row) => row['total'] as num).toList();
+        final invoicePaid = customerSales.map((row) => row['paid'] as num).toList();
+        final collectionAmounts = customerCollections.map((row) => row['amount'] as num).toList();
+        if (!customerCollectionLedgerIntegrityAllowed(invoiceTotals,invoicePaid,collectionAmounts)) {
+          throw Exception('لا يمكن حذف التحصيل؛ كشف حساب العميل يحتوي بيانات غير سليمة. راجع السجل أولاً.');
+        }
         await txn.delete('collections',where:'id=? AND customer_id=?',whereArgs:[collectionId,customerId]);
       });
     } finally {
