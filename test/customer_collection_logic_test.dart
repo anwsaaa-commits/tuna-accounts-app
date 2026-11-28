@@ -177,4 +177,23 @@ void main() {
     });
   });
 
+  group('strict pooled receipt ledger balance', () {
+    test('rejects collection even slightly above outstanding without rounding forgiveness', () {
+      expect(customerCollectionLedgerIntegrityAllowed([5000], [0], [5000.00005]), isFalse);
+    });
+    test('accepts exact balance and multiple invoices/receipts', () {
+      expect(customerCollectionLedgerIntegrityAllowed([10000, 5000], [2000, 1000], [3000, 9000]), isTrue);
+    });
+    test('rejects invalid individual invoice payments and receipt values', () {
+      expect(customerCollectionLedgerIntegrityAllowed([10000], [10001], []), isFalse);
+      expect(customerCollectionLedgerIntegrityAllowed([10000], [-1], []), isFalse);
+      expect(customerCollectionLedgerIntegrityAllowed([10000], [0], [0]), isFalse);
+      expect(customerCollectionLedgerIntegrityAllowed([10000], [0], [double.infinity]), isFalse);
+    });
+    test('rejects inconsistent array lengths and non-finite aggregate values', () {
+      expect(customerCollectionLedgerIntegrityAllowed([10000], [], []), isFalse);
+      expect(customerCollectionLedgerIntegrityAllowed([double.nan], [0], []), isFalse);
+    });
+  });
+
 }
