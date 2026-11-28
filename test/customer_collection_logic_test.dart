@@ -76,6 +76,23 @@ void main() {
     });
   });
 
+  group('safe customer collection edit validation', () {
+    test('editing a receipt can reuse its old amount within available debt', () {
+      expect(collectionEditAmountAllowed(10000, 3000, 7000), isTrue);
+      expect(collectionEditAmountAllowed(10000, 3000, 6000), isTrue);
+    });
+    test('edit cannot exceed debt after other receipts are retained', () {
+      expect(collectionEditAmountAllowed(10000, 3000, 7001), isFalse);
+      expect(collectionEditAmountAllowed(10000, 10000, 1), isFalse);
+    });
+    test('rejects invalid values and over-collected prior receipts', () {
+      expect(collectionEditAmountAllowed(-1, 0, 1), isFalse);
+      expect(collectionEditAmountAllowed(10000, -1, 1), isFalse);
+      expect(collectionEditAmountAllowed(10000, 10001, 1), isFalse);
+      expect(collectionEditAmountAllowed(10000, 0, double.nan), isFalse);
+    });
+  });
+
   group('customer collection amount validation', () {
     test('accepts collection equal to outstanding balance', () {
       expect(collectionAmountAllowed(5000, 5000), isTrue);
