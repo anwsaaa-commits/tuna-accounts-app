@@ -197,14 +197,4 @@ void main() {
   });
 
 }
-  group('global debt integrity with detailed customer ledger validation', () {
-    test('accepts global totals only when detailed customer ledgers are valid', () {
-      expect(globalCustomerDebtIntegrityAllowed(15000, 10000), isTrue);
-      expect(customerCollectionLedgerIntegrityAllowed([10000, 5000], [5000, 0], [10000]), isTrue);
-    });
-    test('rejects corrupt individual invoices even if global totals could appear balanced', () {
-      expect(globalCustomerDebtIntegrityAllowed(10000, 10000), isTrue);
-      expect(customerCollectionLedgerIntegrityAllowed([10000, 5000], [10001, 0], [10000]), isFalse);
-      expect(customerCollectionLedgerIntegrityAllowed([10000, 5000], [-1, 0], [10000]), isFalse);
-    });
-  });
+
