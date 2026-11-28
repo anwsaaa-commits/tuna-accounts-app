@@ -777,6 +777,14 @@ class DB {
     final allocationRowsAll=await db.query('sale_batch_allocations');
     final allocationReferencesOk=allocationRowsAll.every((a)=>allocationRowValid(a['kg'] as num)&&salesRows.any((sale)=>sale['id']==a['sale_id'])&&allBatchRows.any((b)=>b['id']==a['batch_id']));
     final allocationIntegrityOk=invoiceIntegrity&&batchIntegrity&&allocationReferencesOk;
+    // Batch profit must not trust allocations if any source invoice has corrupt financial values.
+    final salesFinancialIntegrityOk=saleRowsFinancialIntegrityAllowed(
+      salesRows.map((s)=>s['kg'] as num).toList(),
+      salesRows.map((s)=>s['price'] as num).toList(),
+      salesRows.map((s)=>s['total'] as num).toList(),
+      salesRows.map((s)=>s['paid'] as num).toList(),
+      salesRows.map((s)=>s['kind'] as String).toList(),
+      salesRows.map((s)=>(s['customer_id'] as int?)!=null).toList());
     final profit=batchNetProfit(revenue,soldKg,unitCost);
     return {'batch':batch,'netKg':netKg,'cost':baseCost,'unitCost':unitCost,'batchExpenses':expenseTotal,'capital':capital,'soldKg':soldKg,'remainingKg':remainingKg,'revenue':revenue,'costOfSold':costOfSold,'expenseShare':expenseTotal*(soldKg/(netKg==0?1:netKg)),'profit':profit,'profitReliable':financialInputsOk&&revenueShareIntegrityOk&&batchStatementIntegrityAllowed(netKg,baseCost,expenseTotal,soldKg,revenue,unallocatedSalesKg,allocationIntegrityOk),'profitFinal':financialInputsOk&&revenueShareIntegrityOk&&batchStatementIntegrityAllowed(netKg,baseCost,expenseTotal,soldKg,revenue,unallocatedSalesKg,allocationIntegrityOk)&&remainingKg<=0.0001,'allocationIntegrityOk':allocationIntegrityOk,'expenseTotal':expenseTotal,'unallocatedSoldKg':unallocatedSalesKg,'allocations':allocatedSales,'expenseRows':expenseRows};
   }
