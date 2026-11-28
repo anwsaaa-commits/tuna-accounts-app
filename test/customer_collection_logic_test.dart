@@ -153,4 +153,28 @@ void main() {
     });
   });
 
+  group('customer ledger integrity before invoice deletion', () {
+    test('accepts a consistent customer ledger', () {
+      expect(customerSaleDeletionLedgerIntegrityAllowed(
+        [2,1],[5000,4000],[10000,4000],[10000,1000],
+        ['نقدي','آجل'],[true,true],[2000]),isTrue);
+    });
+    test('rejects corrupt invoice financial values before deletion', () {
+      expect(customerSaleDeletionLedgerIntegrityAllowed(
+        [2],[5000],[9999],[9999],['نقدي'],[true],[]),isFalse);
+      expect(customerSaleDeletionLedgerIntegrityAllowed(
+        [2],[5000],[10000],[9000],['نقدي'],[true],[]),isFalse);
+    });
+    test('rejects invalid pooled receipts before deletion', () {
+      expect(customerSaleDeletionLedgerIntegrityAllowed(
+        [2],[5000],[10000],[0],['آجل'],[true],[10001]),isFalse);
+      expect(customerSaleDeletionLedgerIntegrityAllowed(
+        [2],[5000],[10000],[0],['آجل'],[true],[double.nan]),isFalse);
+    });
+    test('rejects mismatched sale arrays', () {
+      expect(customerSaleDeletionLedgerIntegrityAllowed(
+        [2],[5000],[10000],[0],['آجل'],[],[]),isFalse);
+    });
+  });
+
 }
