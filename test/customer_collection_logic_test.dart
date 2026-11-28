@@ -109,25 +109,24 @@ void main() {
       expect(customerInvoiceEditCollectionCoverageAllowed(double.infinity, 0, 0, 1), isFalse);
     });
   });
+
+  group('global customer debt integrity', () {
+      test('accepts reconciled customer debt and collections', () {
+        expect(globalCustomerDebtIntegrityAllowed(15000, 3000), isTrue);
+        expect(globalCustomerDebtIntegrityAllowed(3000, 3000), isTrue);
+      });
+      test('rejects collection totals exceeding outstanding debt', () {
+        expect(globalCustomerDebtIntegrityAllowed(5000, 5001), isFalse);
+      });
+      test('rejects invalid totals and orphan collections', () {
+        expect(globalCustomerDebtIntegrityAllowed(-1, 0), isFalse);
+        expect(globalCustomerDebtIntegrityAllowed(100, -1), isFalse);
+        expect(globalCustomerDebtIntegrityAllowed(double.nan, 0), isFalse);
+        expect(globalCustomerDebtIntegrityAllowed(100, 10, orphanCollections: 10), isFalse);
+      });
+      test('tolerates only small rounding discrepancy', () {
+        expect(globalCustomerDebtIntegrityAllowed(5000, 5000.00005), isTrue);
+        expect(globalCustomerDebtIntegrityAllowed(5000, 5000.01), isFalse);
+      });
+    });
 }
-
-
-g  group('global customer debt integrity', () {
-    test('accepts reconciled customer debt and collections', () {
-      expect(globalCustomerDebtIntegrityAllowed(15000, 3000), isTrue);
-      expect(globalCustomerDebtIntegrityAllowed(3000, 3000), isTrue);
-    });
-    test('rejects collection totals exceeding outstanding debt', () {
-      expect(globalCustomerDebtIntegrityAllowed(5000, 5001), isFalse);
-    });
-    test('rejects invalid totals and orphan collections', () {
-      expect(globalCustomerDebtIntegrityAllowed(-1, 0), isFalse);
-      expect(globalCustomerDebtIntegrityAllowed(100, -1), isFalse);
-      expect(globalCustomerDebtIntegrityAllowed(double.nan, 0), isFalse);
-      expect(globalCustomerDebtIntegrityAllowed(100, 10, orphanCollections: 10), isFalse);
-    });
-    test('tolerates only small rounding discrepancy', () {
-      expect(globalCustomerDebtIntegrityAllowed(5000, 5000.00005), isTrue);
-      expect(globalCustomerDebtIntegrityAllowed(5000, 5000.01), isFalse);
-    });
-  });
