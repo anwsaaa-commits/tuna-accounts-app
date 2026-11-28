@@ -839,11 +839,12 @@ class _DashboardState extends State<Dashboard> {
     GridView.count(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),crossAxisCount:2,childAspectRatio:1.45,children:[
       metric('إجمالي المبيعات',money(s.data?['sales']??0),Icons.point_of_sale),
       metric('مدفوع الفواتير',money(s.data?['paid']??0),Icons.payments),
-      metric('الرصيد المستحق',money(s.data?['debt']??0),Icons.account_balance),
+      metric((s.data?['debtReliable']??1)<=0?'المديونية غير موثوقة':'الرصيد المستحق',(s.data?['debtReliable']??1)<=0?'راجع التحصيلات':money(s.data?['debt']??0),Icons.account_balance),
       metric('الوزن المباع','${(s.data?['weight']??0).toStringAsFixed(3)} كجم',Icons.scale),
       metric((s.data?['profitReliable']??1)<=0?'الربح غير محسوب (نقص مخزون)':((s.data?['profitFinal']??0)>0?'صافي الربح النهائي':'الربح من المبيعات (غير نهائي)'),money(s.data?['netProfit']??0),Icons.trending_up),
     ]),
     if((s.data?['unallocatedSoldKg']??0)>0.0001)Card(color:Colors.orange.withValues(alpha:0.12),child:Padding(padding:const EdgeInsets.all(12),child:Text('تنبيه محاسبي: يوجد وزن مبيعات غير موزع على المخزون مقدار ${(s.data?['unallocatedSoldKg']??0).toStringAsFixed(3)} كجم. لا تعتمد الربح قبل مراجعة عمليات الشراء والمبيعات.',style:const TextStyle(color:Colors.orange,fontWeight:FontWeight.bold)))),
+    if((s.data?['debtReliable']??1)<=0)Card(color:Colors.orange.withValues(alpha:0.12),child:const Padding(padding:EdgeInsets.all(12),child:Text('تنبيه محاسبي: توجد تحصيلات غير مرتبطة بعميل صالح أو تتجاوز إجمالي المديونية. لا تعتمد رصيد الدين حتى مراجعة سجل التحصيلات.',style:TextStyle(color:Colors.orange,fontWeight:FontWeight.bold)))),
     const SizedBox(height:12),
     FilledButton.icon(onPressed:()=>newSale(context).then((_)=>setState(()=>data=DB.instance.totals())),icon:const Icon(Icons.add),label:const Text('بيع جديد')),
     OutlinedButton.icon(onPressed:()=>newCustomer(context).then((_)=>setState(()=>data=DB.instance.totals())),icon:const Icon(Icons.person_add),label:const Text('إضافة عميل')),
