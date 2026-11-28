@@ -107,6 +107,22 @@ double unallocatedSaleKg(num totalSold,num allocated,num migrationWarning) {
 bool saleFinancialEditAllowed(num total, num paid, String kind, bool hasCustomer) =>
     saleFinancialValuesAllowed(total, paid, kind, hasCustomer);
 
+bool saleRowsFinancialIntegrityAllowed(
+    List<num> weights, List<num> prices, List<num> totals, List<num> paid,
+    List<String> kinds, List<bool> hasCustomers) {
+  if (weights.length != prices.length || weights.length != totals.length ||
+      weights.length != paid.length || weights.length != kinds.length ||
+      weights.length != hasCustomers.length) return false;
+  for (var i=0; i<weights.length; i++) {
+    final kg=weights[i], price=prices[i], total=totals[i], payment=paid[i];
+    if (!kg.isFinite || kg<=0 || !price.isFinite || price<=0 ||
+        !total.isFinite || !payment.isFinite || total<=0 ||
+        (kg*price).round()!=total ||
+        !saleFinancialValuesAllowed(total,payment,kinds[i],hasCustomers[i])) return false;
+  }
+  return true;
+}
+
 bool saleFinancialValuesAllowed(num total, num paid, String kind, bool hasCustomer) {
   if (!total.isFinite || !paid.isFinite || total <= 0 || paid < 0 || paid > total) return false;
   if (kind != 'نقدي' && kind != 'آجل') return false;
@@ -533,7 +549,14 @@ class DB {
     // Legacy global expenses remain outside batch cost until the user assigns them;
     // they are shown in the total expenses but not distributed silently.
     final netProfit=globalNetProfit(salesTotals['total'] as num,costSold,legacyExpenses);
-    final profitDataReliable=unallocatedKg<=0.0001&&allocationIntegrityOk&&financialIntegrityOk;
+    final salesFinancialIntegrityOk=saleRowsFinancialIntegrityAllowed(
+      sales.map((s)=>s['kg'] as num).toList(),
+      sales.map((s)=>s['price'] as num).toList(),
+      sales.map((s)=>s['total'] as num).toList(),
+      sales.map((s)=>s['paid'] as num).toList(),
+      sales.map((s)=>s['kind'] as String).toList(),
+      sales.map((s)=>(s['customer_id'] as int?)!=null).toList());
+    final profitDataReliable=unallocatedKg<=0.0001&&allocationIntegrityOk&&financialIntegrityOk&&salesFinancialIntegrityOk;
     final finalProfit=globalProfitFinalAllowed(batches.length,remainingKg,unallocatedKg,allocationIntegrityOk&&financialIntegrityOk);
     return {'sales':salesTotals['total'] as num,'paid':salesTotals['paid'] as num,'weight':soldKg,'collections':collections,'debt':debtIntegrityOk?due-collections:0,'debtReliable':debtIntegrityOk?1:0,'purchaseCost':purchaseCost,'costPerKg':netKg>0?purchaseCost/netKg:0.0,'costOfSold':costSold,'inventoryCost':stockCost,'stockNetKg':netKg,'remainingKg':remainingKg,'expenses':expenseTotal,'expensesAllocated':legacyExpenses,'netProfit':profitDataReliable?netProfit:0,'unallocatedSoldKg':unallocatedKg,'profitReliable':profitDataReliable?1:0,'profitFinal':finalProfit&&profitDataReliable?1:0,'allocationIntegrityOk':allocationIntegrityOk?1:0};
   }
