@@ -128,6 +128,12 @@ void main() {
       expect(batchExpenseFinancialEditAllowed(double.nan), isFalse);
       expect(batchExpenseFinancialEditAllowed(double.infinity), isFalse);
     });
+
+    test('batch expense lock boundary is strict beyond the tiny tolerance', () {
+      expect(batchExpenseFinancialEditAllowed(0.0001), isTrue);
+      expect(batchExpenseFinancialEditAllowed(0.0001000001), isFalse);
+      expect(batchExpenseFinancialEditAllowed(0.0002), isFalse);
+    });
     test('allocation rows must be positive finite weights', () {
       expect(allocationRowValid(0), isFalse);
       expect(allocationRowValid(-0.25), isFalse);
