@@ -500,7 +500,21 @@ class DB {
     final collections=(await db.rawQuery('SELECT COALESCE(SUM(amount),0) total FROM collections')).first['total'] as num;
     final due=(await db.rawQuery('SELECT COALESCE(SUM(total-paid),0) total FROM sales')).first['total'] as num;
     final orphanCollections=(await db.rawQuery('SELECT COUNT(*) count FROM collections c LEFT JOIN customers cu ON cu.id=c.customer_id WHERE cu.id IS NULL')).first['count'] as num;
-    final debtIntegrityOk=globalCustomerDebtIntegrityAllowed(due,collections,orphanCollections:orphanCollections);
+    var detailedCustomerLedgersOk=true;
+    final allCustomers=await db.query('customers');
+    for(final customer in allCustomers) {
+      final cid=customer['id'] as int;
+      final customerSales=await db.query('sales',where:'customer_id=?',whereArgs:[cid]);
+      final customerCollections=await db.query('collections',where:'customer_id=?',whereArgs:[cid]);
+      if(!customerCollectionLedgerIntegrityAllowed(
+        customerSales.map((row)=>row['total'] as num).toList(),
+        customerSales.map((row)=>row['paid'] as num).toList(),
+        customerCollections.map((row)=>row['amount'] as num).toList())) {
+        detailedCustomerLedgersOk=false;
+        break;
+      }
+    }
+    final debtIntegrityOk=globalCustomerDebtIntegrityAllowed(due,collections,orphanCollections:orphanCollections)&&detailedCustomerLedgersOk;
     final batches=await db.query('private_batches',orderBy:'created ASC,id ASC');
     final sales=await db.query('sales');
     final saleAllocations=await db.query('sale_batch_allocations');
