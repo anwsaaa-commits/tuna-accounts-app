@@ -131,6 +131,13 @@ bool customerCollectionLedgerIntegrityAllowed(List<num> invoiceTotals, List<num>
   return outstanding.isFinite && collected.isFinite && collected <= outstanding;
 }
 
+
+bool globalCustomerDebtIntegrityAllowed(num outstanding, num collections, {num orphanCollections=0, double tolerance=0.0001}) {
+  if (!outstanding.isFinite || !collections.isFinite || !orphanCollections.isFinite ||
+      outstanding < 0 || collections < 0 || orphanCollections < 0 || tolerance < 0 ||
+      orphanCollections > tolerance) return false;
+  return collections <= outstanding + tolerance;
+}
 bool collectionAmountAllowed(num outstanding, num amount) {
   if (!outstanding.isFinite || !amount.isFinite || outstanding < 0 || amount <= 0) return false;
   return amount <= outstanding;
@@ -469,6 +476,7 @@ class DB {
     final salesTotals=(await db.rawQuery('SELECT COALESCE(SUM(total),0) total,COALESCE(SUM(paid),0) paid,COALESCE(SUM(kg),0) weight FROM sales')).first;
     final collections=(await db.rawQuery('SELECT COALESCE(SUM(amount),0) total FROM collections')).first['total'] as num;
     final due=(await db.rawQuery('SELECT COALESCE(SUM(total-paid),0) total FROM sales')).first['total'] as num;
+    final debtIntegrityOk=globalCustomerDebtIntegrityAllowed(due,collections);
     final batches=await db.query('private_batches',orderBy:'created ASC,id ASC');
     final sales=await db.query('sales');
     final saleAllocations=await db.query('sale_batch_allocations');
@@ -526,7 +534,7 @@ class DB {
     final netProfit=globalNetProfit(salesTotals['total'] as num,costSold,legacyExpenses);
     final profitDataReliable=unallocatedKg<=0.0001&&allocationIntegrityOk&&financialIntegrityOk;
     final finalProfit=globalProfitFinalAllowed(batches.length,remainingKg,unallocatedKg,allocationIntegrityOk&&financialIntegrityOk);
-    return {'sales':salesTotals['total'] as num,'paid':salesTotals['paid'] as num,'weight':soldKg,'collections':collections,'debt':due-collections,'purchaseCost':purchaseCost,'costPerKg':netKg>0?purchaseCost/netKg:0.0,'costOfSold':costSold,'inventoryCost':stockCost,'stockNetKg':netKg,'remainingKg':remainingKg,'expenses':expenseTotal,'expensesAllocated':legacyExpenses,'netProfit':profitDataReliable?netProfit:0,'unallocatedSoldKg':unallocatedKg,'profitReliable':profitDataReliable?1:0,'profitFinal':finalProfit&&profitDataReliable?1:0,'allocationIntegrityOk':allocationIntegrityOk?1:0};
+    return {'sales':salesTotals['total'] as num,'paid':salesTotals['paid'] as num,'weight':soldKg,'collections':collections,'debt':debtIntegrityOk?due-collections:0,'debtReliable':debtIntegrityOk?1:0,'purchaseCost':purchaseCost,'costPerKg':netKg>0?purchaseCost/netKg:0.0,'costOfSold':costSold,'inventoryCost':stockCost,'stockNetKg':netKg,'remainingKg':remainingKg,'expenses':expenseTotal,'expensesAllocated':legacyExpenses,'netProfit':profitDataReliable?netProfit:0,'unallocatedSoldKg':unallocatedKg,'profitReliable':profitDataReliable?1:0,'profitFinal':finalProfit&&profitDataReliable?1:0,'allocationIntegrityOk':allocationIntegrityOk?1:0};
   }
   Future<List<Map<String,Object?>>> reservations() async => (await database).query('reservations',orderBy:'created DESC');
   Future<int> addReservation(String name,String phone,double kg,int price,int deposit,String note) async {
