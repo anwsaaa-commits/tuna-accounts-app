@@ -155,6 +155,14 @@ void main() {
       expect(globalNetProfit(200000, 120000, 15000), 65000);
     });
 
+    test('batch profit reliability validates source invoice totals and payment status', () {
+      expect(saleRowsFinancialIntegrityAllowed([2],[6500],[13000],[13000],['نقدي'],[false]),isTrue);
+      expect(saleRowsFinancialIntegrityAllowed([2],[6500],[12999],[12999],['نقدي'],[false]),isFalse);
+      expect(saleRowsFinancialIntegrityAllowed([2],[6500],[13000],[14000],['نقدي'],[false]),isFalse);
+      expect(saleRowsFinancialIntegrityAllowed([2],[6500],[13000],[0],['آجل'],[false]),isFalse);
+      expect(saleRowsFinancialIntegrityAllowed([2],[6500],[13000],[0],['آجل'],[true]),isTrue);
+    });
+
     test('global profit cannot be final with no purchase batches', () {
       expect(globalProfitFinalAllowed(0, 0, 0, true), isFalse);
     });
