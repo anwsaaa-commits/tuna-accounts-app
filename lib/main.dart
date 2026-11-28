@@ -131,6 +131,13 @@ bool saleFinancialValuesAllowed(num total, num paid, String kind, bool hasCustom
   return true;
 }
 
+bool customerSaleDeletionLedgerIntegrityAllowed(
+    List<num> weights, List<num> prices, List<num> totals, List<num> paid,
+    List<String> kinds, List<bool> hasCustomers, List<num> collectionAmounts) {
+  return saleRowsFinancialIntegrityAllowed(weights,prices,totals,paid,kinds,hasCustomers) &&
+      customerCollectionLedgerIntegrityAllowed(totals,paid,collectionAmounts);
+}
+
 bool customerCollectionLedgerIntegrityAllowed(List<num> invoiceTotals, List<num> invoicePaid, List<num> collectionAmounts) {
   if (invoiceTotals.length != invoicePaid.length) return false;
   var outstanding = 0.0;
@@ -784,9 +791,20 @@ class DB {
       final sale=rows.first;
       final cid=sale['customer_id'];
       if(cid!=null){
-        final remaining=(await txn.rawQuery('SELECT COALESCE(SUM(total-paid),0) v FROM sales WHERE customer_id=?',[cid])).first['v'] as num;
-        final collected=(await txn.rawQuery('SELECT COALESCE(SUM(amount),0) v FROM collections WHERE customer_id=?',[cid])).first['v'] as num;
+        final customerSales=await txn.query('sales',where:'customer_id=?',whereArgs:[cid]);
+        final customerReceipts=await txn.query('collections',where:'customer_id=?',whereArgs:[cid]);
+        final remaining=customerSales.fold<num>(0,(sum,row)=>sum+(row['total'] as num)-(row['paid'] as num));
+        final collected=customerReceipts.fold<num>(0,(sum,row)=>sum+(row['amount'] as num));
         final saleOutstanding=(sale['total'] as num)-(sale['paid'] as num);
+        final customerLedgerValid=customerSaleDeletionLedgerIntegrityAllowed(
+          customerSales.map((row)=>row['kg'] as num).toList(),
+          customerSales.map((row)=>row['price'] as num).toList(),
+          customerSales.map((row)=>row['total'] as num).toList(),
+          customerSales.map((row)=>row['paid'] as num).toList(),
+          customerSales.map((row)=>row['kind'] as String).toList(),
+          customerSales.map((row)=>(row['customer_id'] as int?)!=null).toList(),
+          customerReceipts.map((row)=>row['amount'] as num).toList());
+        if(!customerLedgerValid) throw Exception('لا يمكن حذف الفاتورة؛ كشف حساب العميل يحتوي بيانات مالية غير سليمة. راجع الفواتير والتحصيلات أولاً.');
         if(!invoiceDeletionAllowed(remaining,saleOutstanding,collected)) throw Exception('لا يمكن حذف الفاتورة؛ توجد تحصيلات لا يمكن ربطها بعد الحذف.');
       }
       final allocationRows=await txn.query('sale_batch_allocations',where:'sale_id=?',whereArgs:[id]);
