@@ -129,4 +129,28 @@ void main() {
         expect(globalCustomerDebtIntegrityAllowed(5000, 5000.01), isFalse);
       });
     });
+  group('persisted sale financial integrity', () {
+    test('valid cash and credit sale records pass', () {
+      expect(saleRowsFinancialIntegrityAllowed([2,1.5],[5000,4000],[10000,6000],[10000,2000],['نقدي','آجل'],[false,true]),isTrue);
+    });
+    test('sale total must equal rounded kilograms times price', () {
+      expect(saleRowsFinancialIntegrityAllowed([2],[5000],[9999],[9999],['نقدي'],[false]),isFalse);
+    });
+    test('cash sale must be fully paid', () {
+      expect(saleRowsFinancialIntegrityAllowed([2],[5000],[10000],[9000],['نقدي'],[false]),isFalse);
+    });
+    test('credit sales must have customer and payment within total', () {
+      expect(saleRowsFinancialIntegrityAllowed([2],[5000],[10000],[2000],['آجل'],[false]),isFalse);
+      expect(saleRowsFinancialIntegrityAllowed([2],[5000],[10000],[11000],['آجل'],[true]),isFalse);
+    });
+    test('rejects invalid inputs and mismatched list lengths', () {
+      expect(saleRowsFinancialIntegrityAllowed([0],[5000],[0],[0],['آجل'],[true]),isFalse);
+      expect(saleRowsFinancialIntegrityAllowed([double.nan],[5000],[10000],[0],['آجل'],[true]),isFalse);
+      expect(saleRowsFinancialIntegrityAllowed([2],[5000],[10000],[0],['آجل'],[]),isFalse);
+    });
+    test('empty sales history is structurally valid', () {
+      expect(saleRowsFinancialIntegrityAllowed([],[],[],[],[],[]),isTrue);
+    });
+  });
+
 }
