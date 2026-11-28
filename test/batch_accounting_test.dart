@@ -163,6 +163,23 @@ void main() {
       expect(saleRowsFinancialIntegrityAllowed([2],[6500],[13000],[0],['آجل'],[true]),isTrue);
     });
 
+    test('source invoice integrity rejects malformed arrays, weights, prices, rounding, and payment types', () {
+      expect(saleRowsFinancialIntegrityAllowed([],[],[],[],[],[]),isTrue);
+      expect(saleRowsFinancialIntegrityAllowed([2],[6500],[13000],[13000],['نقدي'],[]),isFalse);
+      expect(saleRowsFinancialIntegrityAllowed([0],[6500],[0],[0],['نقدي'],[false]),isFalse);
+      expect(saleRowsFinancialIntegrityAllowed([2],[double.nan],[13000],[13000],['نقدي'],[false]),isFalse);
+      expect(saleRowsFinancialIntegrityAllowed([2],[6500],[12999],[12999],['نقدي'],[false]),isFalse);
+      expect(saleRowsFinancialIntegrityAllowed([2],[6500],[13000],[13000],['غير معروف'],[false]),isFalse);
+      expect(saleRowsFinancialIntegrityAllowed([2],[6500],[13000],[12000],['نقدي'],[false]),isFalse);
+      expect(saleRowsFinancialIntegrityAllowed([2],[6500],[13000],[14000],['آجل'],[true]),isFalse);
+      expect(saleRowsFinancialIntegrityAllowed([2],[6500],[13000],[0],['آجل'],[false]),isFalse);
+    });
+
+    test('fractional invoice weights validate against rounded Yemeni rial totals', () {
+      expect(saleRowsFinancialIntegrityAllowed([2.333],[6500],[15165],[15165],['نقدي'],[false]),isTrue);
+      expect(saleRowsFinancialIntegrityAllowed([2.333],[6500],[15164],[15164],['نقدي'],[false]),isFalse);
+    });
+
     test('global profit cannot be final with no purchase batches', () {
       expect(globalProfitFinalAllowed(0, 0, 0, true), isFalse);
     });
