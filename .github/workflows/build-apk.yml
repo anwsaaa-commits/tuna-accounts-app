@@ -117,7 +117,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p assets/fonts
-          curl -fL --retry 3 --retry-delay 2 'https://raw.githubusercontent.com/google/fonts/main/ofl/noto_sans/NotoSans%5Bwdth%2Cwght%5D.ttf' -o assets/fonts/NotoSans-Regular.ttf
+          curl -fL --retry 3 --retry-delay 2 'https://raw.githubusercontent.com/google/fonts/main/fonts/ttf/noto-sans/NotoSans-Regular.ttf' -o assets/fonts/NotoSans-Regular.ttf
           test -s assets/fonts/NotoSans-Regular.ttf
       - run: flutter pub get
       - name: Raise cached Flutter plugin compile SDK to 36
