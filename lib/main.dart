@@ -242,16 +242,13 @@ String reservationArrivalMessage(String customerName, num kg) =>
     'مرحباً ' + customerName + '، نبلغك من تونة بلس أن الكمية المحجوزة (' + kg.toStringAsFixed(3) + ' كجم) قد وصلت. يمكنك التواصل معنا لتأكيد الاستلام. شكراً لك.\\n\\n📲 مراسلة تونــه بلــس عبر واتساب. https://wa.me/967733099270';
 
 
-// Arabic shaping font plus a cached Latin fallback for invoice IDs and symbols.
+// Use the bundled Noto Naskh Arabic font for Arabic and Latin fallback glyphs,
+// avoiding a network font download during CI builds and PDF generation.
 ShapedFont? _latinPdfFallback;
 Future<ShapedFont> loadArabicPdfFont() async {
-  if (_latinPdfFallback == null) {
-    final latinData = await rootBundle.load('assets/fonts/NotoSans-Regular.ttf');
-    final latinBytes = latinData.buffer.asUint8List(latinData.offsetInBytes, latinData.lengthInBytes);
-    _latinPdfFallback = ShapedFont.fromBytes(latinBytes, name: 'Noto Sans Latin');
-  }
   final data = await rootBundle.load('assets/fonts/NotoNaskhArabic-Regular.ttf');
   final bytes = data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
+  _latinPdfFallback ??= ShapedFont.fromBytes(bytes, name: 'Noto Naskh Arabic Latin fallback');
   return ShapedFont.fromBytes(bytes, name: 'Noto Naskh Arabic');
 }
 
