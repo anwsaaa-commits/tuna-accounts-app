@@ -94,6 +94,10 @@ double globalNetProfit(num salesRevenue,num costOfSold,num generalExpenses) {
   return (salesRevenue - costOfSold - generalExpenses).toDouble();
 }
 
+// Do not present a partial/estimated margin as final profit while any purchased stock remains.
+double finalizedProfitOrZero(num profit, bool isFinal) =>
+    profit.isFinite && isFinal ? profit.toDouble() : 0.0;
+
 double unallocatedSaleKg(num totalSold,num allocated,num migrationWarning) {
   if (!totalSold.isFinite || !allocated.isFinite ||
       totalSold < 0 || allocated < 0) return 0;
@@ -612,7 +616,7 @@ class DB {
       sales.map((s)=>(s['customer_id'] as int?)!=null).toList());
     final profitDataReliable=unallocatedKg<=0.0001&&allocationIntegrityOk&&financialIntegrityOk&&salesFinancialIntegrityOk;
     final finalProfit=globalProfitFinalAllowed(batches.length,remainingKg,unallocatedKg,allocationIntegrityOk&&financialIntegrityOk);
-    return {'sales':salesTotals['total'] as num,'paid':salesTotals['paid'] as num,'weight':soldKg,'collections':collections,'debt':debtIntegrityOk?due-collections:0,'debtReliable':debtIntegrityOk?1:0,'purchaseCost':purchaseCost,'costPerKg':netKg>0?purchaseCost/netKg:0.0,'costOfSold':costSold,'inventoryCost':stockCost,'stockNetKg':netKg,'remainingKg':remainingKg,'expenses':expenseTotal,'expensesAllocated':legacyExpenses,'netProfit':profitDataReliable?netProfit:0,'unallocatedSoldKg':unallocatedKg,'profitReliable':profitDataReliable?1:0,'profitFinal':finalProfit&&profitDataReliable?1:0,'allocationIntegrityOk':allocationIntegrityOk?1:0};
+    return {'sales':salesTotals['total'] as num,'paid':salesTotals['paid'] as num,'weight':soldKg,'collections':collections,'debt':debtIntegrityOk?due-collections:0,'debtReliable':debtIntegrityOk?1:0,'purchaseCost':purchaseCost,'costPerKg':netKg>0?purchaseCost/netKg:0.0,'costOfSold':costSold,'inventoryCost':stockCost,'stockNetKg':netKg,'remainingKg':remainingKg,'expenses':expenseTotal,'expensesAllocated':legacyExpenses,'netProfit':finalizedProfitOrZero(netProfit,finalProfit&&profitDataReliable),'unallocatedSoldKg':unallocatedKg,'profitReliable':profitDataReliable?1:0,'profitFinal':finalProfit&&profitDataReliable?1:0,'allocationIntegrityOk':allocationIntegrityOk?1:0};
   }
   Future<List<Map<String,Object?>>> reservations() async => (await database).query('reservations',orderBy:'created DESC');
   Future<int> addReservation(String name,String phone,double kg,int price,int deposit,String note) async {
@@ -819,7 +823,8 @@ class DB {
       salesRows.map((s)=>s['kind'] as String).toList(),
       salesRows.map((s)=>(s['customer_id'] as int?)!=null).toList());
     final profit=batchNetProfit(revenue,soldKg,unitCost);
-    return {'batch':batch,'netKg':netKg,'cost':baseCost,'unitCost':unitCost,'batchExpenses':expenseTotal,'capital':capital,'soldKg':soldKg,'remainingKg':remainingKg,'revenue':revenue,'costOfSold':costOfSold,'expenseShare':expenseTotal*(soldKg/(netKg==0?1:netKg)),'profit':profit,'profitReliable':financialInputsOk&&revenueShareIntegrityOk&&salesFinancialIntegrityOk&&batchStatementIntegrityAllowed(netKg,baseCost,expenseTotal,soldKg,revenue,unallocatedSalesKg,allocationIntegrityOk),'profitFinal':financialInputsOk&&revenueShareIntegrityOk&&salesFinancialIntegrityOk&&batchStatementIntegrityAllowed(netKg,baseCost,expenseTotal,soldKg,revenue,unallocatedSalesKg,allocationIntegrityOk)&&remainingKg<=0.0001,'allocationIntegrityOk':allocationIntegrityOk,'expenseTotal':expenseTotal,'unallocatedSoldKg':unallocatedSalesKg,'allocations':allocatedSales,'expenseRows':expenseRows};
+    final profitFinal=financialInputsOk&&revenueShareIntegrityOk&&salesFinancialIntegrityOk&&batchStatementIntegrityAllowed(netKg,baseCost,expenseTotal,soldKg,revenue,unallocatedSalesKg,allocationIntegrityOk)&&remainingKg<=0.0001;
+    return {'batch':batch,'netKg':netKg,'cost':baseCost,'unitCost':unitCost,'batchExpenses':expenseTotal,'capital':capital,'soldKg':soldKg,'remainingKg':remainingKg,'revenue':revenue,'costOfSold':costOfSold,'expenseShare':expenseTotal*(soldKg/(netKg==0?1:netKg)),'profit':finalizedProfitOrZero(profit,profitFinal),'profitReliable':financialInputsOk&&revenueShareIntegrityOk&&salesFinancialIntegrityOk&&batchStatementIntegrityAllowed(netKg,baseCost,expenseTotal,soldKg,revenue,unallocatedSalesKg,allocationIntegrityOk),'profitFinal':profitFinal,'allocationIntegrityOk':allocationIntegrityOk,'expenseTotal':expenseTotal,'unallocatedSoldKg':unallocatedSalesKg,'allocations':allocatedSales,'expenseRows':expenseRows};
   }
   Future<void> updatePrivateBatch(int id,double grossKg,int purchasePrice,double netKg,String note) async {
     if(!grossKg.isFinite || grossKg<=0 || purchasePrice<=0 || !netKg.isFinite || netKg<=0 || netKg>grossKg) throw Exception('تحقق من الوزن الإجمالي والصافي وسعر الشراء');
@@ -946,7 +951,7 @@ class _DashboardState extends State<Dashboard> {
       metric('مدفوع الفواتير',money(s.data?['paid']??0),Icons.payments),
       metric((s.data?['debtReliable']??1)<=0?'المديونية غير موثوقة':'الرصيد المستحق',(s.data?['debtReliable']??1)<=0?'راجع التحصيلات':money(s.data?['debt']??0),Icons.account_balance),
       metric('الوزن المباع','${(s.data?['weight']??0).toStringAsFixed(3)} كجم',Icons.scale),
-      metric((s.data?['profitReliable']??1)<=0?'الربح غير محسوب (نقص مخزون)':((s.data?['profitFinal']??0)>0?'صافي الربح النهائي':'الربح من المبيعات (غير نهائي)'),money(s.data?['netProfit']??0),Icons.trending_up),
+      metric((s.data?['profitReliable']??1)<=0?'الربح غير محسوب (نقص مخزون)':((s.data?['profitFinal']??0)>0?'صافي الربح النهائي':'الربح النهائي (ينتظر تصفية كل المخزون)'),money(s.data?['netProfit']??0),Icons.trending_up),
     ]),
     if((s.data?['unallocatedSoldKg']??0)>0.0001)Card(color:Colors.orange.withValues(alpha:0.12),child:Padding(padding:const EdgeInsets.all(12),child:Text('تنبيه محاسبي: يوجد وزن مبيعات غير موزع على المخزون مقدار ${(s.data?['unallocatedSoldKg']??0).toStringAsFixed(3)} كجم. لا تعتمد الربح قبل مراجعة عمليات الشراء والمبيعات.',style:const TextStyle(color:Colors.orange,fontWeight:FontWeight.bold)))),
     if((s.data?['debtReliable']??1)<=0)Card(color:Colors.orange.withValues(alpha:0.12),child:const Padding(padding:EdgeInsets.all(12),child:Text('تنبيه محاسبي: توجد تحصيلات غير مرتبطة بعميل صالح أو تتجاوز إجمالي المديونية. لا تعتمد رصيد الدين حتى مراجعة سجل التحصيلات.',style:TextStyle(color:Colors.orange,fontWeight:FontWeight.bold)))),
@@ -1831,7 +1836,7 @@ class _PrivateCostPageState extends State<PrivateCostPage> {
         Text('تكلفة البضاعة المباعة (شاملة مصروف الدفعات): ${money(totals['costOfSold']??0)}'),
         Text('إجمالي المصروفات المسجلة: ${money(totals['expenses']??0)}'),
         Text('المصروفات العامة غير الموزعة على الشحنات: ${money(totals['expensesAllocated']??0)} (تُخصم من الربح الإجمالي)',style:const TextStyle(fontSize:12,color:Colors.orange)),
-        Text('الربح المؤقت: ${money(totals['netProfit']??0)}'),
+        Text('الربح النهائي بعد تصفية كل المخزون: ${money(totals['netProfit']??0)}'),
         const Divider(),
         TextField(controller:actualController,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'الوزن الفعلي الذي قمت بوزنه (كجم)',border:OutlineInputBorder()),onChanged:(_)=>setDialog((){})),
         if(actualController.text.trim().isNotEmpty&&double.tryParse(actualController.text.trim())!=null)
@@ -2133,7 +2138,7 @@ class _PrivateCostPageState extends State<PrivateCostPage> {
               pdfText('تكلفة الكيلو الصافي: ${number(report['unitCost'])} ر.ي',font),
               pdfText('المباع: ${number(report['soldKg'])} كجم • المتبقي: ${number(report['remainingKg'])} كجم',font),
               pdfText('الإيراد: ${number(report['revenue'])} ر.ي • تكلفة المباع: ${number(report['costOfSold'])} ر.ي',font),
-              pdfText('الربح ${(report['profitFinal'] as bool)?'النهائي':'المؤقت'}: ${number(report['profit'])} ر.ي',font,fontSize:12),
+              pdfText('الربح النهائي بعد تصفية الدفعة: ${number(report['profit'])} ر.ي',font,fontSize:12),
               pw.SizedBox(height:12),
               pdfText('تفاصيل المصروفات',font,fontSize:14),
               if(expenseRows.isEmpty)pdfText('لا توجد مصروفات للدفعة.',font),
@@ -2189,7 +2194,7 @@ class _PrivateCostPageState extends State<PrivateCostPage> {
           Text('إيرادات المبيعات الموزعة: ${money(report['revenue'] as num)}'),
           Text('تكلفة وزن المباع: ${money(report['costOfSold'] as num)}'),
           Text('مصاريف الدفعة المحملة على الوزن المباع: ${money(report['expenseShare'] as num)}'),
-          Text((report['profitReliable'] as bool? ?? false)?((report['profitFinal'] as bool? ?? false)?'الربح النهائي بعد تصفية الدفعة: ${money(report['profit'] as num)}':'الربح المؤقت للدفعة: ${money(report['profit'] as num)}'):'الربح غير محسوب لوجود خلل في توزيع المخزون',style:TextStyle(color:(report['profitReliable'] as bool? ?? false)?gold:Colors.orange,fontWeight:FontWeight.bold)),
+          Text((report['profitReliable'] as bool? ?? false)?((report['profitFinal'] as bool? ?? false)?'الربح النهائي بعد تصفية الدفعة: ${money(report['profit'] as num)}':'لم يُحتسب الربح بعد؛ سيظهر بعد بيع كامل الدفعة'):'الربح غير محسوب لوجود خلل في توزيع المخزون',style:TextStyle(color:(report['profitReliable'] as bool? ?? false)?gold:Colors.orange,fontWeight:FontWeight.bold)),
           const SizedBox(height:10),
           const Text('مصروفات هذه الدفعة',style:TextStyle(fontWeight:FontWeight.bold)),
           if((report['expenseRows'] as List).isEmpty)const Text('لا توجد مصروفات مسجلة لهذه الدفعة.'),
