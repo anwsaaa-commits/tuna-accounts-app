@@ -16,7 +16,18 @@ void main() {
     expect(find.text('تونة بلس'), findsWidgets);
     expect(find.text('لوحة إدارة المبيعات والمخزون والعملاء'), findsOneWidget);
     expect(find.text('ملخص الحسابات'), findsOneWidget);
+    // The dashboard is a lazy ListView; scroll to build lower sections before asserting them.
+    await tester.scrollUntilVisible(
+      find.text('العمليات السريعة'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('العمليات السريعة'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('أقسام التطبيق'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('أقسام التطبيق'), findsOneWidget);
     expect(find.text('الرئيسية'), findsWidgets);
   });
