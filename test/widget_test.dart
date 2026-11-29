@@ -206,6 +206,9 @@ void main() {
       expect(batchNetProfit(0, 0, 4000), 0);
       expect(batchNetProfit(10000, 2.5, 4000), 0);
       expect(batchNetProfit(10000, 2.5, 5000), -2500);
+      expect(realizedProfitOrZero(batchNetProfit(50000, 5, 4000), true), 30000);
+      expect(realizedProfitOrZero(30000, false), 0);
+      expect(realizedProfitOrZero(double.nan, true), 0);
       expect(batchNetProfit(10000, -1, 4000), 0);
       expect(batchNetProfit(10000, 2, double.nan), 0);
     });
