@@ -1,9 +1,6 @@
 name: Build Tuna Plus Signed APK
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - tuna-plus-batch-ledger-dev
 permissions:
   contents: read
 jobs:
@@ -116,6 +113,11 @@ jobs:
           sed -i 's/compileSdkVersion flutter.compileSdkVersion/compileSdkVersion 36/' "$FILE"
           grep -Eq 'compileSdk(Version)?[[:space:]]*(=[[:space:]]*)?36' "$FILE"
       - run: flutter pub get
+      - name: Read app version for artifact naming
+        run: |
+          APP_VERSION=$(sed -n 's/^version: *//p' pubspec.yaml | head -1 | cut -d+ -f1)
+          test -n "$APP_VERSION"
+          echo "APP_VERSION=$APP_VERSION" >> "$GITHUB_ENV"
       - name: Raise cached Flutter plugin compile SDK to 36
         run: |
           find "$HOME/.pub-cache" -path '*/android/build.gradle*' -type f -print0 | xargs -0 -r sed -i -E 's/compileSdk[[:space:]]+flutter\\.compileSdkVersion/compileSdk 36/g; s/compileSdk[[:space:]]*=[[:space:]]*flutter\\.compileSdkVersion/compileSdk = 36/g; s/compileSdkVersion[[:space:]]+flutter\\.compileSdkVersion/compileSdkVersion 36/g; s/compileSdkVersion[[:space:]]+34/compileSdkVersion 36/g; s/compileSdk[[:space:]]+34/compileSdk 36/g; s/compileSdk[[:space:]]*=[[:space:]]*34/compileSdk = 36/g'
@@ -130,7 +132,7 @@ jobs:
           "$APKSIGNER" verify --print-certs "$APK" | tee signing-certificate.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: tuna-plus-1.1.0-signed-release-apk
+          name: tuna-plus-${{ env.APP_VERSION }}-signed-release-apk
           path: |
             build/app/outputs/flutter-apk/app-release.apk
             signing-certificate.txt
