@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - tuna-plus-1.1.12-expenses-sms
+      - tuna-plus-batch-ledger-dev
 permissions:
   contents: read
 jobs:
@@ -184,6 +185,11 @@ jobs:
           sed -i 's/compileSdk = flutter.compileSdkVersion/compileSdk = 36/' "$FILE"
           sed -i 's/compileSdkVersion flutter.compileSdkVersion/compileSdkVersion 36/' "$FILE"
           grep -Eq 'compileSdk(Version)?[[:space:]]*(=[[:space:]]*)?36' "$FILE"
+      - name: Read app version for artifact naming
+        run: |
+          APP_VERSION=$(sed -n 's/^version: *//p' pubspec.yaml | head -1 | cut -d+ -f1)
+          test -n "$APP_VERSION"
+          echo "APP_VERSION=$APP_VERSION" >> "$GITHUB_ENV"
       - run: flutter pub get
       - name: Generate crowned Tuna Plus launcher icon
         run: |
@@ -224,7 +230,7 @@ jobs:
           echo "Verified: APK signature matches permanent release keystore."
       - uses: actions/upload-artifact@v4
         with:
-          name: tuna-plus-1.1.12-signed-release-apk
+          name: tuna-plus-${{ env.APP_VERSION }}-signed-release-apk
           path: |
             build/app/outputs/flutter-apk/app-release.apk
             signing-certificate.txt
