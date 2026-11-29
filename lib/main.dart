@@ -975,10 +975,9 @@ Future<void> newCustomer(BuildContext context) async {
       final pluginPermissionGranted=contactPermission.isGranted
           ? true
           : await FlutterContacts.requestPermission(readonly:true);
-      if(!contactPermission.isGranted && pluginPermissionGranted) {
-        contactPermission=await permissions.Permission.contacts.status;
-      }
-      if(!pluginPermissionGranted || !contactPermission.isGranted){
+      // The contacts plugin is the API that actually reads the address book.
+      // Avoid requiring a second permission-status query that may be stale on Android.
+      if(!pluginPermissionGranted){
         if(dialogContext.mounted){
           if(contactPermission.isPermanentlyDenied){
             await showDialog<void>(context:dialogContext,builder:(permissionContext)=>AlertDialog(
@@ -1137,10 +1136,11 @@ class _ReservationsPageState extends State<ReservationsPage> {
       pickingContact=true;
       bool loadingOpen=false;
       try {
-        var permission=await permissions.Permission.contacts.status;
+        final permission=await permissions.Permission.contacts.status;
         final granted=permission.isGranted?true:await FlutterContacts.requestPermission(readonly:true);
-        if(!permission.isGranted&&granted)permission=await permissions.Permission.contacts.status;
-        if(!granted||!permission.isGranted){if(dialogContext.mounted)showMessage(dialogContext,'لم يتم منح إذن جهات الاتصال. يمكنك إدخال الاسم والرقم يدويًا.');return;}
+        // Trust the native contacts plugin's permission result instead of a
+        // potentially stale permission_handler re-check.
+        if(!granted){if(dialogContext.mounted)showMessage(dialogContext,'لم يتم منح إذن جهات الاتصال. يمكنك إدخال الاسم والرقم يدويًا.');return;}
         if(!dialogContext.mounted)return;
         loadingOpen=true;
         showDialog<void>(context:dialogContext,barrierDismissible:false,builder:(_)=>const AlertDialog(content:Row(mainAxisSize:MainAxisSize.min,children:[CircularProgressIndicator(),SizedBox(width:16),Flexible(child:Text('جارٍ تحميل جهات الاتصال...'))])));
