@@ -85,6 +85,12 @@ void main() {
       expect(collectionEditAmountAllowed(10000, 3000, 7001), isFalse);
       expect(collectionEditAmountAllowed(10000, 10000, 1), isFalse);
     });
+    test('exact remaining balance passes but any excess fails', () {
+      expect(collectionEditAmountAllowed(10000, 3000, 7000), isTrue);
+      expect(collectionEditAmountAllowed(10000, 3000, 7000.000001), isFalse);
+      expect(collectionEditAmountAllowed(10000, 9999.9999, 0.0001), isTrue);
+      expect(collectionEditAmountAllowed(10000, 9999.9999, 0.0001001), isFalse);
+    });
     test('rejects invalid values and over-collected prior receipts', () {
       expect(collectionEditAmountAllowed(-1, 0, 1), isFalse);
       expect(collectionEditAmountAllowed(10000, -1, 1), isFalse);
