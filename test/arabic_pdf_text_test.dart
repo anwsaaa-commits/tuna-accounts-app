@@ -15,6 +15,13 @@ void main() {
     return ShapedFont.fromBytes(bytes, name: name);
   }
 
+  test('hides profit until all purchased stock has been sold', () {
+    expect(app.finalizedProfitOrZero(1250, false), 0);
+    expect(app.finalizedProfitOrZero(-250, false), 0);
+    expect(app.finalizedProfitOrZero(1250, true), 1250);
+    expect(app.finalizedProfitOrZero(double.nan, true), 0);
+  });
+
   test('normalizes Yemen local and international WhatsApp numbers', () {
     expect(app.normalizeWhatsAppNumber('777521058'), '967777521058');
     expect(app.normalizeWhatsAppNumber('0777521058'), '967777521058');
