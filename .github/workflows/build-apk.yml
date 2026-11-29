@@ -113,12 +113,6 @@ jobs:
           sed -i 's/compileSdk = flutter.compileSdkVersion/compileSdk = 36/' "$FILE"
           sed -i 's/compileSdkVersion flutter.compileSdkVersion/compileSdkVersion 36/' "$FILE"
           grep -Eq 'compileSdk(Version)?[[:space:]]*(=[[:space:]]*)?36' "$FILE"
-      - name: Restore Latin fallback font for PDF invoices
-        run: |
-          set -euo pipefail
-          mkdir -p assets/fonts
-          curl -fL --retry 3 --retry-delay 2 'https://raw.githubusercontent.com/google/fonts/main/fonts/ttf/noto-sans/NotoSans-Regular.ttf' -o assets/fonts/NotoSans-Regular.ttf
-          test -s assets/fonts/NotoSans-Regular.ttf
       - run: flutter pub get
       - name: Raise cached Flutter plugin compile SDK to 36
         run: |
