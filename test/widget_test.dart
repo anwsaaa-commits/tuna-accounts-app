@@ -14,7 +14,10 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
 
     expect(find.text('تونة بلس'), findsWidgets);
-    expect(find.text('إدارة مبيعات التونة بالكيلو'), findsOneWidget);
+    expect(find.text('لوحة إدارة المبيعات والمخزون والعملاء'), findsOneWidget);
+    expect(find.text('ملخص الحسابات'), findsOneWidget);
+    expect(find.text('العمليات السريعة'), findsOneWidget);
+    expect(find.text('أقسام التطبيق'), findsOneWidget);
     expect(find.text('الرئيسية'), findsWidgets);
   });
 
