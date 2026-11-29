@@ -167,8 +167,13 @@ bool collectionAmountAllowed(num outstanding, num amount) {
 }
 
 bool collectionEditAmountAllowed(num outstanding, num otherReceipts, num newAmount) {
-  if (!outstanding.isFinite || !otherReceipts.isFinite || outstanding < 0 || otherReceipts < 0 || otherReceipts > outstanding) return false;
-  return collectionAmountAllowed(outstanding - otherReceipts, newAmount);
+  if (!outstanding.isFinite || !otherReceipts.isFinite || !newAmount.isFinite ||
+      outstanding < 0 || otherReceipts < 0 || otherReceipts > outstanding || newAmount <= 0) return false;
+  // Normalize subtraction noise before strict comparison; do not forgive real overpayments.
+  const scale = 1000000000;
+  final remaining = ((outstanding - otherReceipts) * scale).round() / scale;
+  final amount = (newAmount * scale).round() / scale;
+  return amount <= remaining;
 }
 
 bool customerInvoiceEditCollectionCoverageAllowed(num totalOutstanding, num oldInvoiceOutstanding, num collected, num newInvoiceOutstanding, {double tolerance=0.0001}) {
