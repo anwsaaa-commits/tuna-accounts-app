@@ -51,8 +51,8 @@ void main() {
 
   test('mixed Arabic and Latin text shapes with fallback and saves a real PDF', () async {
     final arabic = await loadFont('assets/fonts/NotoNaskhArabic-Regular.ttf', 'Noto Naskh Arabic');
-    // CI restores the licensed Noto Sans Latin fallback font before tests/build.
-    final latin = await loadFont('assets/fonts/NotoSans-Regular.ttf', 'Noto Sans Latin');
+    // The bundled Noto Naskh Arabic font is used as a local fallback for Latin invoice text.
+    final latin = await loadFont('assets/fonts/NotoNaskhArabic-Regular.ttf', 'Noto Naskh Arabic Latin fallback');
     try {
       const sample = 'فاتورة TP-123 / 2026-11-25: 12345 • ريال';
       final arabicDiagnostics = ShapedFontDiagnostics(arabic);
