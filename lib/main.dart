@@ -1869,6 +1869,8 @@ class _PrivateCostPageState extends State<PrivateCostPage> {
   Future<void> showGlobalInventory() async {
     final batches=await DB.instance.batchStocks();
     final totals=await DB.instance.totals();
+    final batchReports=<Map<String,Object?>>[];
+    for(final batch in batches){batchReports.add(await DB.instance.privateBatchStatement(batch['id'] as int));}
     if(!mounted)return;
     final actualController=TextEditingController();
     double gross=0,net=0,sold=0,remaining=0,cost=0;
@@ -1883,6 +1885,21 @@ class _PrivateCostPageState extends State<PrivateCostPage> {
       title:const Text('الجرد الشامل — عرض فقط'),
       content:SizedBox(width:double.maxFinite,height:MediaQuery.of(ctx).size.height*0.65,child:SingleChildScrollView(child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
         const Text('تجميع لكل دفعات الشراء دون تغيير أرصدتها.',style:TextStyle(color:Colors.orange,fontSize:12)),
+        const Divider(),
+        const Text('تفاصيل كل دفعة — جرد مستقل',style:TextStyle(fontWeight:FontWeight.bold,color:gold,fontSize:16)),
+        if(batchReports.isEmpty)const Padding(padding:EdgeInsets.all(12),child:Text('لا توجد دفعات مسجلة.')),
+        if(batchReports.isNotEmpty)SingleChildScrollView(scrollDirection:Axis.horizontal,child:DataTable(
+          headingRowColor:WidgetStateProperty.all(gold.withValues(alpha:0.16)),
+          columns:const [DataColumn(label:Text('الدفعة')),DataColumn(label:Text('الصافي كجم')),DataColumn(label:Text('المباع كجم')),DataColumn(label:Text('المتبقي كجم')),DataColumn(label:Text('تكلفة المباع')),DataColumn(label:Text('الربح المحقق'))],
+          rows:batchReports.map((report){final batch=report['batch'] as Map<String,Object?>;return DataRow(cells:[
+            DataCell(Text(batch['name']?.toString().isNotEmpty==true?batch['name'].toString():'دفعة ${batch['id']}')),
+            DataCell(Text((report['netKg'] as num).toStringAsFixed(3))),
+            DataCell(Text((report['soldKg'] as num).toStringAsFixed(3))),
+            DataCell(Text((report['remainingKg'] as num).toStringAsFixed(3))),
+            DataCell(Text(money(report['costOfSold'] as num))),
+            DataCell(Text((report['profitReliable'] as bool? ?? false)?money(report['profit'] as num):'غير متاح',style:TextStyle(color:(report['profitReliable'] as bool? ?? false)?Colors.green:Colors.orange,fontWeight:FontWeight.bold))),
+          ]);}).toList(),
+        )),
         const Divider(),
         Text('الوزن الإجمالي المشترى: ${gross.toStringAsFixed(3)} كجم'),
         Text('الوزن الصافي بعد التقطيع: ${net.toStringAsFixed(3)} كجم'),
