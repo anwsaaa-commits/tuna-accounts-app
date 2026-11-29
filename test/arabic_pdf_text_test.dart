@@ -51,9 +51,8 @@ void main() {
 
   test('mixed Arabic and Latin text shapes with fallback and saves a real PDF', () async {
     final arabic = await loadFont('assets/fonts/NotoNaskhArabic-Regular.ttf', 'Noto Naskh Arabic');
-    // The repository ships only Noto Naskh Arabic; it includes Latin glyphs too.
-    // Use it as the fallback in this regression test rather than referencing a missing asset.
-    final latin = await loadFont('assets/fonts/NotoNaskhArabic-Regular.ttf', 'Noto Naskh Arabic fallback');
+    // CI restores the licensed Noto Sans Latin fallback font before tests/build.
+    final latin = await loadFont('assets/fonts/NotoSans-Regular.ttf', 'Noto Sans Latin');
     try {
       const sample = 'فاتورة TP-123 / 2026-11-25: 12345 • ريال';
       final arabicDiagnostics = ShapedFontDiagnostics(arabic);
