@@ -34,6 +34,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/fonts/NotoNaskhArabic-Regular.ttf
+    - assets/fonts/NotoSans-Regular.ttf
     - assets/tuna_plus_crown_icon.png
 
 flutter_launcher_icons:

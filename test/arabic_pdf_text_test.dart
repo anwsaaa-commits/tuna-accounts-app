@@ -51,15 +51,13 @@ void main() {
 
   test('mixed Arabic and Latin text shapes with fallback and saves a real PDF', () async {
     final arabic = await loadFont('assets/fonts/NotoNaskhArabic-Regular.ttf', 'Noto Naskh Arabic');
-    // Reuse the bundled Arabic font; PDF generation must remain robust even when
-    // a Latin identifier contains glyphs outside this font's character subset.
-    final latin = await loadFont('assets/fonts/NotoNaskhArabic-Regular.ttf', 'Noto Naskh Arabic fallback');
+    final latin = await loadFont('assets/fonts/NotoSans-Regular.ttf', 'Noto Sans Latin fallback');
     try {
       const sample = 'فاتورة TP-123 / 2026-11-25: 12345 • ريال';
       final arabicDiagnostics = ShapedFontDiagnostics(arabic);
-        expect(arabicDiagnostics.supports('فاتورة ريال'), isTrue, reason: arabicDiagnostics.report('فاتورة ريال'));
-      // This bundled font is Arabic-focused and intentionally does not claim full
-      // Latin coverage; the mixed text is still passed through the PDF renderer.
+      final latinDiagnostics = ShapedFontDiagnostics(latin);
+      expect(arabicDiagnostics.supports('فاتورة ريال'), isTrue, reason: arabicDiagnostics.report('فاتورة ريال'));
+      expect(latinDiagnostics.supports('TP-123 / 2026-11-25: 12345'), isTrue, reason: latinDiagnostics.report('TP-123 / 2026-11-25: 12345'));
 
       final document = pw.Document();
       document.addPage(pw.Page(build: (_) => pw.Column(children: [
