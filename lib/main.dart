@@ -943,25 +943,74 @@ class _DashboardState extends State<Dashboard> {
   late Future<Map<String,num>> data;
   @override void initState(){super.initState();data=DB.instance.totals();}
   Widget metric(String label,String value,IconData icon)=>Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[Icon(icon,color:gold),Text(label),Text(value,style:const TextStyle(color:gold,fontWeight:FontWeight.bold))])));
-  @override Widget build(BuildContext context) => FutureBuilder<Map<String,num>>(future:data,builder:(context,s)=>ListView(padding:const EdgeInsets.all(14),children:[
-    const Icon(Icons.set_meal,color:gold,size:60),const Text('تونة بلس',textAlign:TextAlign.center,style:TextStyle(color:gold,fontSize:26,fontWeight:FontWeight.bold)),const Text('إدارة مبيعات التونة بالكيلو',textAlign:TextAlign.center),const SizedBox(height:12),
-    if(s.hasError)Text('تعذر تحميل البيانات: ${s.error}'),
-    GridView.count(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),crossAxisCount:2,childAspectRatio:1.45,children:[
-      metric('إجمالي المبيعات',money(s.data?['sales']??0),Icons.point_of_sale),
-      metric('مدفوع الفواتير',money(s.data?['paid']??0),Icons.payments),
-      metric((s.data?['debtReliable']??1)<=0?'المديونية غير موثوقة':'الرصيد المستحق',(s.data?['debtReliable']??1)<=0?'راجع التحصيلات':money(s.data?['debt']??0),Icons.account_balance),
-      metric('الوزن المباع','${(s.data?['weight']??0).toStringAsFixed(3)} كجم',Icons.scale),
-      metric((s.data?['profitReliable']??1)<=0?'الربح غير محسوب (نقص مخزون)':((s.data?['profitFinal']??0)>0?'صافي الربح النهائي':'الربح النهائي (ينتظر تصفية كل المخزون)'),money(s.data?['netProfit']??0),Icons.trending_up),
+  Widget sectionTitle(String title, String subtitle, IconData icon) => Padding(
+    padding: const EdgeInsets.fromLTRB(4, 18, 4, 8),
+    child: Row(children:[
+      Container(width:38,height:38,decoration:BoxDecoration(color:gold.withValues(alpha:0.14),borderRadius:BorderRadius.circular(12)),child:Icon(icon,color:gold)),
+      const SizedBox(width:10),
+      Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Text(title,style:const TextStyle(fontSize:16,fontWeight:FontWeight.bold)),
+        Text(subtitle,style:TextStyle(fontSize:11,color:Theme.of(context).colorScheme.onSurfaceVariant)),
+      ])),
     ]),
-    if((s.data?['unallocatedSoldKg']??0)>0.0001)Card(color:Colors.orange.withValues(alpha:0.12),child:Padding(padding:const EdgeInsets.all(12),child:Text('تنبيه محاسبي: يوجد وزن مبيعات غير موزع على المخزون مقدار ${(s.data?['unallocatedSoldKg']??0).toStringAsFixed(3)} كجم. لا تعتمد الربح قبل مراجعة عمليات الشراء والمبيعات.',style:const TextStyle(color:Colors.orange,fontWeight:FontWeight.bold)))),
-    if((s.data?['debtReliable']??1)<=0)Card(color:Colors.orange.withValues(alpha:0.12),child:const Padding(padding:EdgeInsets.all(12),child:Text('تنبيه محاسبي: توجد تحصيلات غير مرتبطة بعميل صالح أو تتجاوز إجمالي المديونية. لا تعتمد رصيد الدين حتى مراجعة سجل التحصيلات.',style:TextStyle(color:Colors.orange,fontWeight:FontWeight.bold)))),
-    const SizedBox(height:12),
-    FilledButton.icon(onPressed:()=>newSale(context).then((_)=>setState(()=>data=DB.instance.totals())),icon:const Icon(Icons.add),label:const Text('بيع جديد')),
-    OutlinedButton.icon(onPressed:()=>newCustomer(context).then((_)=>setState(()=>data=DB.instance.totals())),icon:const Icon(Icons.person_add),label:const Text('إضافة عميل')),
-    OutlinedButton.icon(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const ReservationsPage())),icon:const Icon(Icons.event_available),label:const Text('حجوزات الكمية القادمة')),
-    ListTile(title:const Text('الفواتير'),trailing:const Icon(Icons.chevron_left),onTap:()=>widget.onTab(1)),
-    ListTile(title:const Text('العملاء وكشف الحساب'),trailing:const Icon(Icons.chevron_left),onTap:()=>widget.onTab(2)),
-    ListTile(title:const Text('التقارير'),trailing:const Icon(Icons.chevron_left),onTap:()=>widget.onTab(3)),
+  );
+  Widget actionTile(String title,String subtitle,IconData icon,VoidCallback onTap,{bool primary=false}) => Card(
+    margin:EdgeInsets.zero,
+    child:InkWell(
+      borderRadius:BorderRadius.circular(12),
+      onTap:onTap,
+      child:Padding(padding:const EdgeInsets.all(12),child:Column(
+        crossAxisAlignment:CrossAxisAlignment.start,
+        mainAxisAlignment:MainAxisAlignment.center,
+        children:[
+          Container(width:38,height:38,decoration:BoxDecoration(color:(primary?gold:Theme.of(context).colorScheme.onSurfaceVariant).withValues(alpha:0.14),borderRadius:BorderRadius.circular(11)),child:Icon(icon,color:primary?gold:Theme.of(context).colorScheme.onSurface)),
+          const SizedBox(height:10),
+          Text(title,style:const TextStyle(fontWeight:FontWeight.bold)),
+          const SizedBox(height:3),
+          Text(subtitle,style:TextStyle(fontSize:11,color:Theme.of(context).colorScheme.onSurfaceVariant)),
+        ],
+      )),
+    ),
+  );
+  @override Widget build(BuildContext context) => FutureBuilder<Map<String,num>>(future:data,builder:(context,s)=>ListView(padding:const EdgeInsets.fromLTRB(14,12,14,28),children:[
+    Container(
+      padding:const EdgeInsets.symmetric(vertical:18,horizontal:16),
+      decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topRight,end:Alignment.bottomLeft,colors:[panel,gold.withValues(alpha:0.16)]),borderRadius:BorderRadius.circular(18),border:Border.all(color:gold.withValues(alpha:0.25))),
+      child:Row(children:[
+        Container(width:58,height:58,decoration:BoxDecoration(color:gold.withValues(alpha:0.16),borderRadius:BorderRadius.circular(16)),child:const Icon(Icons.set_meal,color:gold,size:34)),
+        const SizedBox(width:14),
+        const Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Text('تونة بلس',style:TextStyle(color:gold,fontSize:23,fontWeight:FontWeight.bold)),
+          SizedBox(height:3),Text('لوحة إدارة المبيعات والمخزون والعملاء'),
+        ])),
+      ]),
+    ),
+    if(s.hasError)Padding(padding:const EdgeInsets.only(top:12),child:Text('تعذر تحميل البيانات: ${s.error}')),
+    sectionTitle('ملخص الحسابات','نظرة سريعة على حركة المتجر',Icons.analytics_outlined),
+    GridView.count(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),crossAxisCount:2,mainAxisSpacing:8,crossAxisSpacing:8,childAspectRatio:1.48,children:[
+      metric('إجمالي المبيعات',money(s.data?['sales']??0),Icons.point_of_sale),
+      metric('المبالغ المحصلة',money(s.data?['paid']??0),Icons.payments_outlined),
+      metric((s.data?['debtReliable']??1)<=0?'المديونية غير موثوقة':'الرصيد المستحق',(s.data?['debtReliable']??1)<=0?'راجع التحصيلات':money(s.data?['debt']??0),Icons.account_balance_wallet_outlined),
+      metric('الوزن المباع','${(s.data?['weight']??0).toStringAsFixed(3)} كجم',Icons.scale_outlined),
+      metric((s.data?['profitReliable']??1)<=0?'الربح غير محسوب':((s.data?['profitFinal']??0)>0?'صافي الربح النهائي':'الربح ينتظر تصفية المخزون'),money(s.data?['netProfit']??0),Icons.trending_up),
+    ]),
+    if((s.data?['unallocatedSoldKg']??0)>0.0001)Card(color:Colors.orange.withValues(alpha:0.12),child:Padding(padding:const EdgeInsets.all(12),child:Text('تنبيه محاسبي: يوجد وزن مبيعات غير موزع على المخزون مقدار ${(s.data?['unallocatedSoldKg']??0).toStringAsFixed(3)} كجم. راجع عمليات الشراء والمبيعات قبل اعتماد الربح.',style:const TextStyle(color:Colors.orange,fontWeight:FontWeight.bold)))),
+    if((s.data?['debtReliable']??1)<=0)Card(color:Colors.orange.withValues(alpha:0.12),child:const Padding(padding:EdgeInsets.all(12),child:Text('تنبيه محاسبي: توجد تحصيلات غير مرتبطة بعميل صالح أو تتجاوز إجمالي المديونية. راجع سجل التحصيلات.',style:TextStyle(color:Colors.orange,fontWeight:FontWeight.bold)))),
+    sectionTitle('العمليات السريعة','الإجراءات التي تستخدمها يومياً',Icons.bolt),
+    GridView.count(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),crossAxisCount:2,mainAxisSpacing:9,crossAxisSpacing:9,childAspectRatio:1.45,children:[
+      actionTile('بيع جديد','تسجيل فاتورة بيع',Icons.add_shopping_cart,()=>newSale(context).then((_)=>setState(()=>data=DB.instance.totals())),primary:true),
+      actionTile('إضافة عميل','حفظ بيانات عميل',Icons.person_add_alt_1,()=>newCustomer(context).then((_)=>setState(()=>data=DB.instance.totals()))),
+      actionTile('الحجوزات','إدارة الكميات القادمة',Icons.event_available,()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const ReservationsPage()))),
+      actionTile('حسابات الشراء','الدفعات والتكاليف والمصروفات',Icons.inventory_2_outlined,()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const PrivateCostPage()))),
+    ]),
+    sectionTitle('أقسام التطبيق','انتقل مباشرة إلى السجلات والتقارير',Icons.dashboard_customize_outlined),
+    Card(margin:EdgeInsets.zero,child:Column(children:[
+      ListTile(leading:const Icon(Icons.receipt_long,color:gold),title:const Text('الفواتير'),subtitle:const Text('عرض وتعديل وطباعة فواتير البيع'),trailing:const Icon(Icons.chevron_left),onTap:()=>widget.onTab(1)),
+      const Divider(height:1,indent:16,endIndent:16),
+      ListTile(leading:const Icon(Icons.people_alt_outlined,color:gold),title:const Text('العملاء وكشوف الحساب'),subtitle:const Text('الأرصدة والديون والتحصيلات'),trailing:const Icon(Icons.chevron_left),onTap:()=>widget.onTab(2)),
+      const Divider(height:1,indent:16,endIndent:16),
+      ListTile(leading:const Icon(Icons.assessment_outlined,color:gold),title:const Text('التقارير'),subtitle:const Text('ملخصات المبيعات والحسابات'),trailing:const Icon(Icons.chevron_left),onTap:()=>widget.onTab(3)),
+    ])),
   ]));
 }
 
