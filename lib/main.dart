@@ -97,6 +97,9 @@ double globalNetProfit(num salesRevenue,num costOfSold,num generalExpenses) {
 // Do not present a partial/estimated margin as final profit while any purchased stock remains.
 double finalizedProfitOrZero(num profit, bool isFinal) =>
     profit.isFinite && isFinal ? profit.toDouble() : 0.0;
+// Show profit earned by sold stock as soon as allocation and ledger integrity are verified.
+double realizedProfitOrZero(num profit, bool integrityOk) =>
+    profit.isFinite && integrityOk ? profit.toDouble() : 0.0;
 
 double unallocatedSaleKg(num totalSold,num allocated,num migrationWarning) {
   if (!totalSold.isFinite || !allocated.isFinite ||
@@ -623,7 +626,7 @@ class DB {
       sales.map((s)=>(s['customer_id'] as int?)!=null).toList());
     final profitDataReliable=unallocatedKg<=0.0001&&allocationIntegrityOk&&financialIntegrityOk&&salesFinancialIntegrityOk;
     final finalProfit=globalProfitFinalAllowed(batches.length,remainingKg,unallocatedKg,allocationIntegrityOk&&financialIntegrityOk);
-    return {'sales':salesTotals['total'] as num,'paid':salesTotals['paid'] as num,'weight':soldKg,'collections':collections,'debt':debtIntegrityOk?due-collections:0,'debtReliable':debtIntegrityOk?1:0,'purchaseCost':purchaseCost,'costPerKg':netKg>0?purchaseCost/netKg:0.0,'costOfSold':costSold,'inventoryCost':stockCost,'stockNetKg':netKg,'remainingKg':remainingKg,'expenses':expenseTotal,'expensesAllocated':legacyExpenses,'netProfit':finalizedProfitOrZero(netProfit,profitDataReliable),'netProfitFinal':finalProfit&&profitDataReliable?1:0,'unallocatedSoldKg':unallocatedKg,'profitReliable':profitDataReliable?1:0,'profitFinal':finalProfit&&profitDataReliable?1:0,'allocationIntegrityOk':allocationIntegrityOk?1:0};
+    return {'sales':salesTotals['total'] as num,'paid':salesTotals['paid'] as num,'weight':soldKg,'collections':collections,'debt':debtIntegrityOk?due-collections:0,'debtReliable':debtIntegrityOk?1:0,'purchaseCost':purchaseCost,'costPerKg':netKg>0?purchaseCost/netKg:0.0,'costOfSold':costSold,'inventoryCost':stockCost,'stockNetKg':netKg,'remainingKg':remainingKg,'expenses':expenseTotal,'expensesAllocated':legacyExpenses,'netProfit':realizedProfitOrZero(netProfit,profitDataReliable),'netProfitFinal':finalProfit&&profitDataReliable?1:0,'unallocatedSoldKg':unallocatedKg,'profitReliable':profitDataReliable?1:0,'profitFinal':finalProfit&&profitDataReliable?1:0,'allocationIntegrityOk':allocationIntegrityOk?1:0};
   }
   Future<List<Map<String,Object?>>> reservations() async => (await database).query('reservations',orderBy:'created DESC');
   Future<int> addReservation(String name,String phone,double kg,int price,int deposit,String note) async {
@@ -832,7 +835,7 @@ class DB {
     final profit=batchNetProfit(revenue,soldKg,unitCost);
     final profitReliable=financialInputsOk&&revenueShareIntegrityOk&&salesFinancialIntegrityOk&&batchStatementIntegrityAllowed(netKg,baseCost,expenseTotal,soldKg,revenue,unallocatedSalesKg,allocationIntegrityOk);
     final profitFinal=profitReliable&&remainingKg<=0.0001;
-    return {'batch':batch,'netKg':netKg,'cost':baseCost,'unitCost':unitCost,'batchExpenses':expenseTotal,'capital':capital,'soldKg':soldKg,'remainingKg':remainingKg,'revenue':revenue,'costOfSold':costOfSold,'expenseShare':expenseTotal*(soldKg/(netKg==0?1:netKg)),'profit':finalizedProfitOrZero(profit,profitReliable),'profitReliable':profitReliable,'profitFinal':profitFinal,'allocationIntegrityOk':allocationIntegrityOk,'expenseTotal':expenseTotal,'unallocatedSoldKg':unallocatedSalesKg,'allocations':allocatedSales,'expenseRows':expenseRows};
+    return {'batch':batch,'netKg':netKg,'cost':baseCost,'unitCost':unitCost,'batchExpenses':expenseTotal,'capital':capital,'soldKg':soldKg,'remainingKg':remainingKg,'revenue':revenue,'costOfSold':costOfSold,'expenseShare':expenseTotal*(soldKg/(netKg==0?1:netKg)),'profit':realizedProfitOrZero(profit,profitReliable),'profitReliable':profitReliable,'profitFinal':profitFinal,'allocationIntegrityOk':allocationIntegrityOk,'expenseTotal':expenseTotal,'unallocatedSoldKg':unallocatedSalesKg,'allocations':allocatedSales,'expenseRows':expenseRows};
   }
   Future<void> updatePrivateBatch(int id,String name,double grossKg,int purchasePrice,double netKg,String note) async {
     if(!grossKg.isFinite || grossKg<=0 || purchasePrice<=0 || !netKg.isFinite || netKg<=0 || netKg>grossKg) throw Exception('تحقق من الوزن الإجمالي والصافي وسعر الشراء');
