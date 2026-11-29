@@ -355,9 +355,9 @@ class DB {
   Database? _database;
   Future<Database> get database async {
     if (_database != null) return _database!;
-    _database = await openDatabase(p.join(await getDatabasesPath(), 'tuna_plus.db'), version: 6,
+    _database = await openDatabase(p.join(await getDatabasesPath(), 'tuna_plus.db'), version: 7,
       onUpgrade: (db, oldVersion, newVersion) async {
-        if (oldVersion < 2) { await db.execute('CREATE TABLE private_batches(id INTEGER PRIMARY KEY AUTOINCREMENT,gross_kg REAL NOT NULL,purchase_price INTEGER NOT NULL,total_cost INTEGER NOT NULL,net_kg REAL NOT NULL,created TEXT NOT NULL,note TEXT)'); }
+        if (oldVersion < 2) { await db.execute('CREATE TABLE private_batches(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL DEFAULT '',gross_kg REAL NOT NULL,purchase_price INTEGER NOT NULL,total_cost INTEGER NOT NULL,net_kg REAL NOT NULL,created TEXT NOT NULL,note TEXT)'); }
         if (oldVersion < 3) { await db.execute('CREATE TABLE expenses(id INTEGER PRIMARY KEY AUTOINCREMENT,amount INTEGER NOT NULL,note TEXT NOT NULL,created TEXT NOT NULL)'); }
         if (oldVersion < 4) { await db.execute('CREATE TABLE reservations(id INTEGER PRIMARY KEY AUTOINCREMENT,customer_name TEXT NOT NULL,phone TEXT,kg REAL NOT NULL,price INTEGER NOT NULL,total INTEGER NOT NULL,deposit INTEGER NOT NULL DEFAULT 0,status TEXT NOT NULL,note TEXT,created TEXT NOT NULL)'); }
         if (oldVersion < 5) { await db.execute('CREATE TABLE batch_expenses(id INTEGER PRIMARY KEY AUTOINCREMENT,batch_id INTEGER NOT NULL,amount INTEGER NOT NULL,note TEXT NOT NULL,created TEXT NOT NULL,FOREIGN KEY(batch_id) REFERENCES private_batches(id))'); await db.execute('CREATE TABLE sale_batch_allocations(sale_id INTEGER NOT NULL,batch_id INTEGER NOT NULL,kg REAL NOT NULL,PRIMARY KEY(sale_id,batch_id),FOREIGN KEY(sale_id) REFERENCES sales(id),FOREIGN KEY(batch_id) REFERENCES private_batches(id))'); }
@@ -378,6 +378,13 @@ class DB {
             if(qty>0.000001)migrationUnallocatedKg+=qty;
           }
           await db.insert('settings',{'key':'legacy_unallocated_sales_kg','value':migrationUnallocatedKg.toString()},conflictAlgorithm:ConflictAlgorithm.replace);
+        }
+        if (oldVersion < 7) {
+          await db.execute("ALTER TABLE private_batches ADD COLUMN name TEXT NOT NULL DEFAULT ''");
+          final legacyBatches = await db.query('private_batches', orderBy:'created ASC,id ASC');
+          for (var i=0; i<legacyBatches.length; i++) {
+            await db.update('private_batches', {'name':'الدفعة رقم ${i+1}'}, where:'id=?', whereArgs:[legacyBatches[i]['id']]);
+          }
         }
       },
       onCreate: (db, version) async {
@@ -616,7 +623,7 @@ class DB {
       sales.map((s)=>(s['customer_id'] as int?)!=null).toList());
     final profitDataReliable=unallocatedKg<=0.0001&&allocationIntegrityOk&&financialIntegrityOk&&salesFinancialIntegrityOk;
     final finalProfit=globalProfitFinalAllowed(batches.length,remainingKg,unallocatedKg,allocationIntegrityOk&&financialIntegrityOk);
-    return {'sales':salesTotals['total'] as num,'paid':salesTotals['paid'] as num,'weight':soldKg,'collections':collections,'debt':debtIntegrityOk?due-collections:0,'debtReliable':debtIntegrityOk?1:0,'purchaseCost':purchaseCost,'costPerKg':netKg>0?purchaseCost/netKg:0.0,'costOfSold':costSold,'inventoryCost':stockCost,'stockNetKg':netKg,'remainingKg':remainingKg,'expenses':expenseTotal,'expensesAllocated':legacyExpenses,'netProfit':finalizedProfitOrZero(netProfit,finalProfit&&profitDataReliable),'unallocatedSoldKg':unallocatedKg,'profitReliable':profitDataReliable?1:0,'profitFinal':finalProfit&&profitDataReliable?1:0,'allocationIntegrityOk':allocationIntegrityOk?1:0};
+    return {'sales':salesTotals['total'] as num,'paid':salesTotals['paid'] as num,'weight':soldKg,'collections':collections,'debt':debtIntegrityOk?due-collections:0,'debtReliable':debtIntegrityOk?1:0,'purchaseCost':purchaseCost,'costPerKg':netKg>0?purchaseCost/netKg:0.0,'costOfSold':costSold,'inventoryCost':stockCost,'stockNetKg':netKg,'remainingKg':remainingKg,'expenses':expenseTotal,'expensesAllocated':legacyExpenses,'netProfit':finalizedProfitOrZero(netProfit,profitDataReliable),'netProfitFinal':finalProfit&&profitDataReliable?1:0,'unallocatedSoldKg':unallocatedKg,'profitReliable':profitDataReliable?1:0,'profitFinal':finalProfit&&profitDataReliable?1:0,'allocationIntegrityOk':allocationIntegrityOk?1:0};
   }
   Future<List<Map<String,Object?>>> reservations() async => (await database).query('reservations',orderBy:'created DESC');
   Future<int> addReservation(String name,String phone,double kg,int price,int deposit,String note) async {
@@ -748,12 +755,12 @@ class DB {
       return txn.insert('batch_expenses',{'batch_id':batchId,'amount':amount,'note':note.trim(),'created':DateTime.now().toIso8601String()});
     }));
   }
-  Future<int> addPrivateBatch(double grossKg, int purchasePrice, double netKg, String note, {int batchExpense=0, String expenseNote='مصاريف شراء'}) async {
+  Future<int> addPrivateBatch(String name, double grossKg, int purchasePrice, double netKg, String note, {int batchExpense=0, String expenseNote='مصاريف شراء'}) async {
     if (!grossKg.isFinite || grossKg <= 0 || purchasePrice <= 0 || !netKg.isFinite || netKg <= 0 || netKg > grossKg || batchExpense < 0) throw Exception('تحقق من الوزن الإجمالي والصافي وسعر الشراء والمصروف');
     final db=await database;
-    final purchaseGuardKey='purchase:${grossKg.toStringAsFixed(6)}:$purchasePrice:${netKg.toStringAsFixed(6)}:${note.trim()}:$batchExpense:$expenseNote';
+    final purchaseGuardKey='purchase:${name.trim()}:${grossKg.toStringAsFixed(6)}:$purchasePrice:${netKg.toStringAsFixed(6)}:${note.trim()}:$batchExpense:$expenseNote';
     return _guardedWrite(purchaseGuardKey, () => db.transaction((txn)async{
-      final id=await txn.insert('private_batches', {'gross_kg':grossKg,'purchase_price':purchasePrice,'total_cost':(grossKg*purchasePrice).round(),'net_kg':netKg,'created':DateTime.now().toIso8601String(),'note':note.trim()});
+      final id=await txn.insert('private_batches', {'name':name.trim().isEmpty?'دفعة جديدة':name.trim(),'gross_kg':grossKg,'purchase_price':purchasePrice,'total_cost':(grossKg*purchasePrice).round(),'net_kg':netKg,'created':DateTime.now().toIso8601String(),'note':note.trim()});
       if(batchExpense>0) await txn.insert('batch_expenses',{'batch_id':id,'amount':batchExpense,'note':expenseNote.trim().isEmpty?'مصاريف شراء':expenseNote.trim(),'created':DateTime.now().toIso8601String()});
       return id;
     }));
@@ -823,10 +830,11 @@ class DB {
       salesRows.map((s)=>s['kind'] as String).toList(),
       salesRows.map((s)=>(s['customer_id'] as int?)!=null).toList());
     final profit=batchNetProfit(revenue,soldKg,unitCost);
-    final profitFinal=financialInputsOk&&revenueShareIntegrityOk&&salesFinancialIntegrityOk&&batchStatementIntegrityAllowed(netKg,baseCost,expenseTotal,soldKg,revenue,unallocatedSalesKg,allocationIntegrityOk)&&remainingKg<=0.0001;
-    return {'batch':batch,'netKg':netKg,'cost':baseCost,'unitCost':unitCost,'batchExpenses':expenseTotal,'capital':capital,'soldKg':soldKg,'remainingKg':remainingKg,'revenue':revenue,'costOfSold':costOfSold,'expenseShare':expenseTotal*(soldKg/(netKg==0?1:netKg)),'profit':finalizedProfitOrZero(profit,profitFinal),'profitReliable':financialInputsOk&&revenueShareIntegrityOk&&salesFinancialIntegrityOk&&batchStatementIntegrityAllowed(netKg,baseCost,expenseTotal,soldKg,revenue,unallocatedSalesKg,allocationIntegrityOk),'profitFinal':profitFinal,'allocationIntegrityOk':allocationIntegrityOk,'expenseTotal':expenseTotal,'unallocatedSoldKg':unallocatedSalesKg,'allocations':allocatedSales,'expenseRows':expenseRows};
+    final profitReliable=financialInputsOk&&revenueShareIntegrityOk&&salesFinancialIntegrityOk&&batchStatementIntegrityAllowed(netKg,baseCost,expenseTotal,soldKg,revenue,unallocatedSalesKg,allocationIntegrityOk);
+    final profitFinal=profitReliable&&remainingKg<=0.0001;
+    return {'batch':batch,'netKg':netKg,'cost':baseCost,'unitCost':unitCost,'batchExpenses':expenseTotal,'capital':capital,'soldKg':soldKg,'remainingKg':remainingKg,'revenue':revenue,'costOfSold':costOfSold,'expenseShare':expenseTotal*(soldKg/(netKg==0?1:netKg)),'profit':finalizedProfitOrZero(profit,profitReliable),'profitReliable':profitReliable,'profitFinal':profitFinal,'allocationIntegrityOk':allocationIntegrityOk,'expenseTotal':expenseTotal,'unallocatedSoldKg':unallocatedSalesKg,'allocations':allocatedSales,'expenseRows':expenseRows};
   }
-  Future<void> updatePrivateBatch(int id,double grossKg,int purchasePrice,double netKg,String note) async {
+  Future<void> updatePrivateBatch(int id,String name,double grossKg,int purchasePrice,double netKg,String note) async {
     if(!grossKg.isFinite || grossKg<=0 || purchasePrice<=0 || !netKg.isFinite || netKg<=0 || netKg>grossKg) throw Exception('تحقق من الوزن الإجمالي والصافي وسعر الشراء');
     final db=await database;
     // Validate and update within one transaction so stock cannot change between check and write.
@@ -837,7 +845,7 @@ class DB {
       final soldForBatch=(await txn.rawQuery('SELECT COALESCE(SUM(kg),0) kg FROM sale_batch_allocations WHERE batch_id=?',[id])).first['kg'] as num;
       if(netKg+0.0001<soldForBatch) throw Exception('لا يمكن تعديل الشراء: الصافي أقل من الوزن المباع من هذه الدفعة.');
       if(!batchFinancialEditAllowed(soldForBatch,old['gross_kg'] as num,old['purchase_price'] as num,old['net_kg'] as num,grossKg,purchasePrice,netKg)) throw Exception('لا يمكن تعديل الوزن أو سعر الشراء بعد تسجيل مبيعات على الدفعة؛ يمكنك تعديل الملاحظة فقط حتى لا تتغير الأرباح السابقة.');
-      await txn.update('private_batches',{'gross_kg':grossKg,'purchase_price':purchasePrice,'total_cost':(grossKg*purchasePrice).round(),'net_kg':netKg,'note':note.trim()},where:'id=?',whereArgs:[id]);
+      await txn.update('private_batches',{'name':name.trim().isEmpty?'دفعة $id':name.trim(),'gross_kg':grossKg,'purchase_price':purchasePrice,'total_cost':(grossKg*purchasePrice).round(),'net_kg':netKg,'note':note.trim()},where:'id=?',whereArgs:[id]);
     });
   }
   Future<void> deletePrivateBatch(int id) async {
@@ -1896,6 +1904,7 @@ class _PrivateCostPageState extends State<PrivateCostPage> {
     actualController.dispose();
   }
   Future<void> addEntry() async {
+    final batchName = TextEditingController();
     final gross = TextEditingController();
     final price = TextEditingController();
     final net = TextEditingController();
@@ -1931,6 +1940,8 @@ class _PrivateCostPageState extends State<PrivateCostPage> {
                       style: TextStyle(color: gold, fontSize: 18, fontWeight: FontWeight.bold),
                     ),
                     const SizedBox(height: 16),
+                    TextField(controller: batchName, decoration: const InputDecoration(labelText:'اسم الدفعة (مثال: الدفعة رقم 1)',prefixIcon:Icon(Icons.sell_outlined),border:OutlineInputBorder())),
+                    const SizedBox(height: 12),
                     TextField(
                       controller: gross,
                       focusNode: grossFocus,
@@ -2014,6 +2025,7 @@ class _PrivateCostPageState extends State<PrivateCostPage> {
                             onPressed: () async {
                               try {
                                 await DB.instance.addPrivateBatch(
+                                  batchName.text,
                                   double.parse(gross.text.trim()),
                                   int.parse(price.text.trim()),
                                   double.parse(net.text.trim()),
@@ -2040,6 +2052,7 @@ class _PrivateCostPageState extends State<PrivateCostPage> {
         },
       );
     } finally {
+      batchName.dispose();
       gross.dispose();
       price.dispose();
       net.dispose();
@@ -2053,16 +2066,18 @@ class _PrivateCostPageState extends State<PrivateCostPage> {
     }
   }
   Future<void> editEntry(Map<String,Object?> row)async{
+    final batchName=TextEditingController(text:row['name']?.toString()??'');
     final gross=TextEditingController(text:(row['gross_kg'] as num).toString());
     final price=TextEditingController(text:(row['purchase_price'] as num).toString());
     final net=TextEditingController(text:(row['net_kg'] as num).toString());
     final note=TextEditingController(text:row['note'] as String? ?? '');
     await showDialog<void>(context:context,builder:(ctx)=>AlertDialog(title:const Text('تعديل عملية شراء'),content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+      TextField(controller:batchName,decoration:const InputDecoration(labelText:'اسم الدفعة')),
       TextField(controller:gross,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'الوزن الإجمالي (كجم)')),
       TextField(controller:price,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'سعر شراء الكيلو')),
       TextField(controller:net,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'الوزن الصافي (كجم)')),
       TextField(controller:note,decoration:const InputDecoration(labelText:'ملاحظة')),
-    ])),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('إلغاء')),FilledButton(onPressed:()async{try{await DB.instance.updatePrivateBatch(row['id'] as int,double.parse(gross.text),int.parse(price.text),double.parse(net.text),note.text);if(ctx.mounted)Navigator.pop(ctx);if(mounted)setState(reloadEntries);}catch(e){showMessage(ctx,e.toString().replaceFirst('Exception: ',''));}},child:const Text('حفظ التعديل'))]));
+    ])),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('إلغاء')),FilledButton(onPressed:()async{try{await DB.instance.updatePrivateBatch(row['id'] as int,batchName.text,double.parse(gross.text),int.parse(price.text),double.parse(net.text),note.text);if(ctx.mounted)Navigator.pop(ctx);if(mounted)setState(reloadEntries);}catch(e){showMessage(ctx,e.toString().replaceFirst('Exception: ',''));}},child:const Text('حفظ التعديل'))]));
   }
   Future<void> addBatchExpenseDialog(int batchId) async {
     final amount=TextEditingController(),note=TextEditingController();
@@ -2228,6 +2243,7 @@ class _PrivateCostPageState extends State<PrivateCostPage> {
       await showDialog<void>(context:context,builder:(ctx)=>AlertDialog(
         title:const Text('كشف شراء مستقل'),
         content:SizedBox(width:double.maxFinite,height:MediaQuery.of(ctx).size.height*0.68,child:SingleChildScrollView(child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+          Text(batch['name']?.toString().isNotEmpty==true?batch['name'].toString():'دفعة رقم ${batch['id']}',style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold,color:gold)),
           Text('تاريخ الشراء: ${dateLabel(batch['created'] as String)}'),
           if((batch['note'] as String? ?? '').isNotEmpty)Text('ملاحظة: ${batch['note']}'),
           const Divider(),
@@ -2243,7 +2259,7 @@ class _PrivateCostPageState extends State<PrivateCostPage> {
           Text('إيرادات المبيعات الموزعة: ${money(report['revenue'] as num)}'),
           Text('تكلفة وزن المباع: ${money(report['costOfSold'] as num)}'),
           Text('مصاريف الدفعة المحملة على الوزن المباع: ${money(report['expenseShare'] as num)}'),
-          Text((report['profitReliable'] as bool? ?? false)?((report['profitFinal'] as bool? ?? false)?'الربح النهائي بعد تصفية الدفعة: ${money(report['profit'] as num)}':'لم يُحتسب الربح بعد؛ سيظهر بعد بيع كامل الدفعة'):'الربح غير محسوب لوجود خلل في توزيع المخزون',style:TextStyle(color:(report['profitReliable'] as bool? ?? false)?gold:Colors.orange,fontWeight:FontWeight.bold)),
+          Text((report['profitReliable'] as bool? ?? false)?((report['profitFinal'] as bool? ?? false)?'الربح النهائي للدفعة بعد بيع كامل الكمية: ${money(report['profit'] as num)}':'الربح المحقق من الكمية المباعة: ${money(report['profit'] as num)} • ما زال هناك مخزون'):'الربح غير محسوب لوجود خلل في توزيع المخزون',style:TextStyle(color:(report['profitReliable'] as bool? ?? false)?gold:Colors.orange,fontWeight:FontWeight.bold)),
           const SizedBox(height:10),
           const Text('مصروفات هذه الدفعة',style:TextStyle(fontWeight:FontWeight.bold)),
           if((report['expenseRows'] as List).isEmpty)const Text('لا توجد مصروفات مسجلة لهذه الدفعة.'),
@@ -2323,7 +2339,7 @@ class _PrivateCostPageState extends State<PrivateCostPage> {
       }),
       const Divider(),const Text('سجل المشتريات',style:TextStyle(fontWeight:FontWeight.bold)),
       if(rows.isEmpty)const Padding(padding:EdgeInsets.all(18),child:Text('لم تسجل مشتريات بعد',textAlign:TextAlign.center)),
-      ...rows.map((r){final g=r['gross_kg'] as num,n=r['net_kg'] as num,pc=r['purchase_price'] as num,tc=r['total_cost'] as num;return Card(child:ListTile(title:Text('${dateLabel(r['created'] as String)}'),subtitle:Text('إجمالي: ${g.toStringAsFixed(2)} كجم • صافي: ${n.toStringAsFixed(2)} كجم • فاقد: ${(g-n).toStringAsFixed(2)} كجم\nشراء الكيلو: ${money(pc)} • الإجمالي: ${money(tc)}'),isThreeLine:true,trailing:PopupMenuButton<String>(onSelected:(action)async{if(action=='statement'){await showBatchStatement(r);}else if(action=='pdf'){await exportBatchPdf(r);}else if(action=='expense'){await addBatchExpenseDialog(r['id'] as int);}else if(action=='edit'){await editEntry(r);}else if(action=='delete'){try{await DB.instance.deletePrivateBatch(r['id'] as int);if(mounted)setState(reloadEntries);}catch(e){if(mounted)showMessage(context,e.toString().replaceFirst('Exception: ',''));}}},itemBuilder:(_)=>const [PopupMenuItem(value:'statement',child:Text('كشف الشحنة والربح')),PopupMenuItem(value:'pdf',child:Text('تصدير كشف الدفعة PDF')),PopupMenuItem(value:'expense',child:Text('إضافة مصروف للدفعة')),PopupMenuItem(value:'edit',child:Text('تعديل عملية الشراء')),PopupMenuItem(value:'delete',child:Text('حذف عملية الشراء'))],child:const Icon(Icons.more_vert))));})
+      ...rows.map((r){final g=r['gross_kg'] as num,n=r['net_kg'] as num,pc=r['purchase_price'] as num,tc=r['total_cost'] as num;return Card(child:ListTile(title:Text('${r['name']?.toString().isNotEmpty==true?r['name']:'دفعة رقم ${r['id']}'} • ${dateLabel(r['created'] as String)}'),subtitle:Text('إجمالي: ${g.toStringAsFixed(2)} كجم • صافي: ${n.toStringAsFixed(2)} كجم • فاقد: ${(g-n).toStringAsFixed(2)} كجم\nشراء الكيلو: ${money(pc)} • الإجمالي: ${money(tc)}'),isThreeLine:true,trailing:PopupMenuButton<String>(onSelected:(action)async{if(action=='statement'){await showBatchStatement(r);}else if(action=='pdf'){await exportBatchPdf(r);}else if(action=='expense'){await addBatchExpenseDialog(r['id'] as int);}else if(action=='edit'){await editEntry(r);}else if(action=='delete'){try{await DB.instance.deletePrivateBatch(r['id'] as int);if(mounted)setState(reloadEntries);}catch(e){if(mounted)showMessage(context,e.toString().replaceFirst('Exception: ',''));}}},itemBuilder:(_)=>const [PopupMenuItem(value:'statement',child:Text('كشف الشحنة والربح')),PopupMenuItem(value:'pdf',child:Text('تصدير كشف الدفعة PDF')),PopupMenuItem(value:'expense',child:Text('إضافة مصروف للدفعة')),PopupMenuItem(value:'edit',child:Text('تعديل عملية الشراء')),PopupMenuItem(value:'delete',child:Text('حذف عملية الشراء'))],child:const Icon(Icons.more_vert))));})
     ]);
   }));
 }
