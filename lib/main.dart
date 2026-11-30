@@ -318,9 +318,12 @@ class _TunaAppState extends State<TunaApp> {
   @override
   Widget build(BuildContext context) {
     final brightness = isDark ? Brightness.dark : Brightness.light;
-    final bg = isDark ? dark : const Color(0xFFF5F5F2);
-    final card = isDark ? panel : Colors.white;
-    final foreground = isDark ? Colors.white : const Color(0xFF242424);
+    final bg = isDark ? const Color(0xFF101A26) : const Color(0xFFF3F6FA);
+    final card = isDark ? const Color(0xFF192635) : Colors.white;
+    final foreground = isDark ? const Color(0xFFEAF1F7) : const Color(0xFF182A3A);
+    const navy = Color(0xFF18334D);
+    const blue = Color(0xFF2875A8);
+    const teal = Color(0xFF28A6A0);
     return MaterialApp(
       title: 'تونة بلس',
       debugShowCheckedModeBanner: false,
@@ -335,11 +338,12 @@ class _TunaAppState extends State<TunaApp> {
         useMaterial3: true,
         brightness: brightness,
         scaffoldBackgroundColor: bg,
-        colorScheme: ColorScheme.fromSeed(seedColor: gold, brightness: brightness),
-        appBarTheme: AppBarTheme(backgroundColor: bg, foregroundColor: gold, centerTitle: true),
-        cardTheme: CardThemeData(color: card),
-        textTheme: ThemeData(brightness: brightness).textTheme.apply(bodyColor: foreground, displayColor: foreground),
-        navigationBarTheme: NavigationBarThemeData(backgroundColor: card),
+        colorScheme: ColorScheme.fromSeed(seedColor: blue, brightness: brightness).copyWith(primary: navy, secondary: teal, tertiary: gold, surface: card),
+        appBarTheme: AppBarTheme(backgroundColor: bg, foregroundColor: foreground, centerTitle: true, elevation: 0, scrolledUnderElevation: 0, titleTextStyle: TextStyle(color: foreground, fontSize: 20, fontWeight: FontWeight.w700)),
+        cardTheme: CardThemeData(color: card, elevation: 0, margin: const EdgeInsets.only(bottom: 10), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: BorderSide(color: isDark ? const Color(0xFF26394B) : const Color(0xFFE5ECF2)))),
+        textTheme: ThemeData(brightness: brightness).textTheme.apply(bodyColor: foreground, displayColor: foreground).copyWith(titleMedium: TextStyle(color: foreground, fontWeight: FontWeight.w700)),
+        inputDecorationTheme: InputDecorationTheme(filled: true, fillColor: isDark ? const Color(0xFF1E2D3D) : const Color(0xFFF7F9FC), border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: isDark ? const Color(0xFF35485B) : const Color(0xFFDCE5ED))), enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: isDark ? const Color(0xFF35485B) : const Color(0xFFDCE5ED))), focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: blue, width: 1.6))),
+        navigationBarTheme: NavigationBarThemeData(backgroundColor: card, elevation: 0, labelTextStyle: const MaterialStatePropertyAll(TextStyle(fontSize: 11, fontWeight: FontWeight.w600)), indicatorColor: teal.withValues(alpha: 0.14), height: 66),
       ),
       home: AppShell(isDark: isDark, onToggleTheme: _toggleTheme),
     );
@@ -953,74 +957,80 @@ class Dashboard extends StatefulWidget {
 class _DashboardState extends State<Dashboard> {
   late Future<Map<String,num>> data;
   @override void initState(){super.initState();data=DB.instance.totals();}
-  Widget metric(String label,String value,IconData icon)=>Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[Icon(icon,color:gold),Text(label),Text(value,style:const TextStyle(color:gold,fontWeight:FontWeight.bold))])));
-  Widget sectionTitle(String title, String subtitle, IconData icon) => Padding(
-    padding: const EdgeInsets.fromLTRB(4, 18, 4, 8),
-    child: Row(children:[
-      Container(width:38,height:38,decoration:BoxDecoration(color:gold.withValues(alpha:0.14),borderRadius:BorderRadius.circular(12)),child:Icon(icon,color:gold)),
-      const SizedBox(width:10),
+  Widget sectionTitle(String title,String subtitle,IconData icon)=>Padding(
+    padding:const EdgeInsets.fromLTRB(2,20,2,10),
+    child:Row(children:[
+      Container(width:40,height:40,decoration:BoxDecoration(color:const Color(0xFF2875A8).withValues(alpha:0.10),borderRadius:BorderRadius.circular(13)),child:Icon(icon,color:const Color(0xFF2875A8))),
+      const SizedBox(width:11),
       Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-        Text(title,style:const TextStyle(fontSize:16,fontWeight:FontWeight.bold)),
+        Text(title,style:const TextStyle(fontSize:17,fontWeight:FontWeight.w800)),
         Text(subtitle,style:TextStyle(fontSize:11,color:Theme.of(context).colorScheme.onSurfaceVariant)),
       ])),
     ]),
   );
-  Widget actionTile(String title,String subtitle,IconData icon,VoidCallback onTap,{bool primary=false}) => Card(
-    margin:EdgeInsets.zero,
-    child:InkWell(
-      borderRadius:BorderRadius.circular(12),
-      onTap:onTap,
-      child:Padding(padding:const EdgeInsets.all(12),child:Column(
-        crossAxisAlignment:CrossAxisAlignment.start,
-        mainAxisAlignment:MainAxisAlignment.center,
-        children:[
-          Container(width:38,height:38,decoration:BoxDecoration(color:(primary?gold:Theme.of(context).colorScheme.onSurfaceVariant).withValues(alpha:0.14),borderRadius:BorderRadius.circular(11)),child:Icon(icon,color:primary?gold:Theme.of(context).colorScheme.onSurface)),
-          const SizedBox(height:10),
-          Text(title,style:const TextStyle(fontWeight:FontWeight.bold)),
-          const SizedBox(height:3),
-          Text(subtitle,style:TextStyle(fontSize:11,color:Theme.of(context).colorScheme.onSurfaceVariant)),
-        ],
-      )),
-    ),
+  Widget metric(String label,String value,IconData icon,{Color accent=const Color(0xFF2875A8)})=>Container(
+    decoration:BoxDecoration(color:Theme.of(context).cardTheme.color,borderRadius:BorderRadius.circular(18),border:Border.all(color:Theme.of(context).brightness==Brightness.dark?const Color(0xFF26394B):const Color(0xFFE5ECF2)),
+    child:Padding(padding:const EdgeInsets.all(13),child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[
+      Container(width:35,height:35,decoration:BoxDecoration(color:accent.withValues(alpha:0.12),borderRadius:BorderRadius.circular(11)),child:Icon(icon,color:accent,size:19)),
+      const SizedBox(height:10),
+      Text(label,style:TextStyle(fontSize:11.5,color:Theme.of(context).colorScheme.onSurfaceVariant,fontWeight:FontWeight.w600),maxLines:2,overflow:TextOverflow.ellipsis),
+      const SizedBox(height:5),
+      FittedBox(fit:BoxFit.scaleDown,alignment:Alignment.centerRight,child:Text(value,style:TextStyle(fontSize:16.5,color:accent,fontWeight:FontWeight.w800))),
+    ])),
   );
-  @override Widget build(BuildContext context) => FutureBuilder<Map<String,num>>(future:data,builder:(context,s)=>ListView(padding:const EdgeInsets.fromLTRB(14,12,14,28),children:[
+  Widget actionTile(String title,String subtitle,IconData icon,VoidCallback onTap,{bool primary=false})=>Material(
+    color:Theme.of(context).cardTheme.color,
+    borderRadius:BorderRadius.circular(17),
+    child:InkWell(onTap:onTap,borderRadius:BorderRadius.circular(17),child:Container(
+      padding:const EdgeInsets.all(13),decoration:BoxDecoration(borderRadius:BorderRadius.circular(17),border:Border.all(color:Theme.of(context).brightness==Brightness.dark?const Color(0xFF26394B):const Color(0xFFE5ECF2))),
+      child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Container(width:40,height:40,decoration:BoxDecoration(color:(primary?const Color(0xFF2875A8):const Color(0xFF28A6A0)).withValues(alpha:0.12),borderRadius:BorderRadius.circular(12)),child:Icon(icon,color:primary?const Color(0xFF2875A8):const Color(0xFF28A6A0))),
+        const Spacer(),
+        Text(title,style:const TextStyle(fontWeight:FontWeight.w800,fontSize:14)),
+        const SizedBox(height:4),
+        Text(subtitle,style:TextStyle(fontSize:11,color:Theme.of(context).colorScheme.onSurfaceVariant),maxLines:2,overflow:TextOverflow.ellipsis),
+      ]),
+    )),
+  );
+  @override Widget build(BuildContext context)=>FutureBuilder<Map<String,num>>(future:data,builder:(context,s)=>ListView(padding:const EdgeInsets.fromLTRB(16,12,16,26),children:[
     Container(
-      padding:const EdgeInsets.symmetric(vertical:18,horizontal:16),
-      decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topRight,end:Alignment.bottomLeft,colors:[panel,gold.withValues(alpha:0.16)]),borderRadius:BorderRadius.circular(18),border:Border.all(color:gold.withValues(alpha:0.25))),
+      padding:const EdgeInsets.all(18),
+      decoration:BoxDecoration(gradient:const LinearGradient(begin:Alignment.topRight,end:Alignment.bottomLeft,colors:[Color(0xFF18334D),Color(0xFF245C7C)]),borderRadius:BorderRadius.circular(22),boxShadow:[BoxShadow(color:const Color(0xFF18334D).withValues(alpha:0.13),blurRadius:16,offset:const Offset(0,6))]),
       child:Row(children:[
-        Container(width:58,height:58,decoration:BoxDecoration(color:gold.withValues(alpha:0.16),borderRadius:BorderRadius.circular(16)),child:const Icon(Icons.set_meal,color:gold,size:34)),
-        const SizedBox(width:14),
+        Container(width:55,height:55,decoration:BoxDecoration(color:Colors.white.withValues(alpha:0.12),borderRadius:BorderRadius.circular(16)),child:const Icon(Icons.set_meal,color:Color(0xFFD7AF59),size:31)),
+        const SizedBox(width:13),
         const Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-          Text('تونة بلس',style:TextStyle(color:gold,fontSize:23,fontWeight:FontWeight.bold)),
-          SizedBox(height:3),Text('لوحة إدارة المبيعات والمخزون والعملاء'),
+          Text('تونة بلس',style:TextStyle(color:Colors.white,fontSize:23,fontWeight:FontWeight.w900)),
+          SizedBox(height:5),Text('إدارة المبيعات والمخزون بكل سهولة',style:TextStyle(color:Colors.white70,fontSize:12)),
         ])),
+        const Icon(Icons.waves,color:Color(0xFFD7AF59),size:25),
       ]),
     ),
     if(s.hasError)Padding(padding:const EdgeInsets.only(top:12),child:Text('تعذر تحميل البيانات: ${s.error}')),
-    sectionTitle('ملخص الحسابات','نظرة سريعة على حركة المتجر',Icons.analytics_outlined),
-    GridView.count(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),crossAxisCount:2,mainAxisSpacing:8,crossAxisSpacing:8,childAspectRatio:1.48,children:[
-      metric('إجمالي المبيعات',money(s.data?['sales']??0),Icons.point_of_sale),
-      metric('المبالغ المحصلة',money(s.data?['paid']??0),Icons.payments_outlined),
-      metric((s.data?['debtReliable']??1)<=0?'المديونية غير موثوقة':'الرصيد المستحق',(s.data?['debtReliable']??1)<=0?'راجع التحصيلات':money(s.data?['debt']??0),Icons.account_balance_wallet_outlined),
-      metric('الوزن المباع','${(s.data?['weight']??0).toStringAsFixed(3)} كجم',Icons.scale_outlined),
-      metric((s.data?['profitReliable']??1)<=0?'الربح غير محسوب':((s.data?['profitFinal']??0)>0?'صافي الربح النهائي':'الربح ينتظر تصفية المخزون'),money(s.data?['netProfit']??0),Icons.trending_up),
+    sectionTitle('ملخص الحسابات','مؤشرات المتجر في لمحة واحدة',Icons.analytics_outlined),
+    GridView.count(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),crossAxisCount:2,mainAxisSpacing:10,crossAxisSpacing:10,childAspectRatio:1.38,children:[
+      metric('إجمالي المبيعات',money(s.data?['sales']??0),Icons.point_of_sale,accent:const Color(0xFF2875A8)),
+      metric('المبالغ المحصلة',money(s.data?['paid']??0),Icons.payments_outlined,accent:const Color(0xFF28A6A0)),
+      metric((s.data?['debtReliable']??1)<=0?'المديونية غير موثوقة':'الرصيد المستحق',(s.data?['debtReliable']??1)<=0?'راجع التحصيلات':money(s.data?['debt']??0),Icons.account_balance_wallet_outlined,accent:const Color(0xFFE39A38)),
+      metric('الوزن المباع','${(s.data?['weight']??0).toStringAsFixed(3)} كجم',Icons.scale_outlined,accent:const Color(0xFF607D8B)),
+      metric((s.data?['profitReliable']??1)<=0?'الربح غير محسوب':((s.data?['profitFinal']??0)>0?'صافي الربح النهائي':'الربح المحقق'),money(s.data?['netProfit']??0),Icons.trending_up,accent:const Color(0xFF29936B)),
     ]),
     if((s.data?['unallocatedSoldKg']??0)>0.0001)Card(color:Colors.orange.withValues(alpha:0.12),child:Padding(padding:const EdgeInsets.all(12),child:Text('تنبيه محاسبي: يوجد وزن مبيعات غير موزع على المخزون مقدار ${(s.data?['unallocatedSoldKg']??0).toStringAsFixed(3)} كجم. راجع عمليات الشراء والمبيعات قبل اعتماد الربح.',style:const TextStyle(color:Colors.orange,fontWeight:FontWeight.bold)))),
     if((s.data?['debtReliable']??1)<=0)Card(color:Colors.orange.withValues(alpha:0.12),child:const Padding(padding:EdgeInsets.all(12),child:Text('تنبيه محاسبي: توجد تحصيلات غير مرتبطة بعميل صالح أو تتجاوز إجمالي المديونية. راجع سجل التحصيلات.',style:TextStyle(color:Colors.orange,fontWeight:FontWeight.bold)))),
-    sectionTitle('العمليات السريعة','الإجراءات التي تستخدمها يومياً',Icons.bolt),
-    GridView.count(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),crossAxisCount:2,mainAxisSpacing:9,crossAxisSpacing:9,childAspectRatio:1.45,children:[
-      actionTile('بيع جديد','تسجيل فاتورة بيع',Icons.add_shopping_cart,()=>newSale(context).then((_)=>setState(()=>data=DB.instance.totals())),primary:true),
+    sectionTitle('العمليات السريعة','اختصارات للمهام الأكثر استخدامًا',Icons.bolt),
+    GridView.count(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),crossAxisCount:2,mainAxisSpacing:10,crossAxisSpacing:10,childAspectRatio:1.45,children:[
+      actionTile('بيع جديد','إنشاء فاتورة بيع',Icons.add_shopping_cart,()=>newSale(context).then((_)=>setState(()=>data=DB.instance.totals())),primary:true),
       actionTile('إضافة عميل','حفظ بيانات عميل',Icons.person_add_alt_1,()=>newCustomer(context).then((_)=>setState(()=>data=DB.instance.totals()))),
-      actionTile('الحجوزات','إدارة الكميات القادمة',Icons.event_available,()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const ReservationsPage()))),
-      actionTile('حسابات الشراء','الدفعات والتكاليف والمصروفات',Icons.inventory_2_outlined,()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const PrivateCostPage()))),
+      actionTile('الحجوزات','الكميات القادمة',Icons.event_available,()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const ReservationsPage()))),
+      actionTile('دفعات الشراء','التكاليف والجرد',Icons.inventory_2_outlined,()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const PrivateCostPage()))),
     ]),
-    sectionTitle('أقسام التطبيق','انتقل مباشرة إلى السجلات والتقارير',Icons.dashboard_customize_outlined),
+    sectionTitle('أقسام التطبيق','السجلات والتقارير',Icons.dashboard_customize_outlined),
     Card(margin:EdgeInsets.zero,child:Column(children:[
-      ListTile(leading:const Icon(Icons.receipt_long,color:gold),title:const Text('الفواتير'),subtitle:const Text('عرض وتعديل وطباعة فواتير البيع'),trailing:const Icon(Icons.chevron_left),onTap:()=>widget.onTab(1)),
+      ListTile(contentPadding:const EdgeInsets.symmetric(horizontal:14,vertical:4),leading:const Icon(Icons.receipt_long,color:Color(0xFF2875A8)),title:const Text('الفواتير',style:TextStyle(fontWeight:FontWeight.w700)),subtitle:const Text('عرض وتعديل وطباعة فواتير البيع'),trailing:const Icon(Icons.chevron_left),onTap:()=>widget.onTab(1)),
       const Divider(height:1,indent:16,endIndent:16),
-      ListTile(leading:const Icon(Icons.people_alt_outlined,color:gold),title:const Text('العملاء وكشوف الحساب'),subtitle:const Text('الأرصدة والديون والتحصيلات'),trailing:const Icon(Icons.chevron_left),onTap:()=>widget.onTab(2)),
+      ListTile(contentPadding:const EdgeInsets.symmetric(horizontal:14,vertical:4),leading:const Icon(Icons.people_alt_outlined,color:Color(0xFF28A6A0)),title:const Text('العملاء وكشوف الحساب',style:TextStyle(fontWeight:FontWeight.w700)),subtitle:const Text('الأرصدة والديون والتحصيلات'),trailing:const Icon(Icons.chevron_left),onTap:()=>widget.onTab(2)),
       const Divider(height:1,indent:16,endIndent:16),
-      ListTile(leading:const Icon(Icons.assessment_outlined,color:gold),title:const Text('التقارير'),subtitle:const Text('ملخصات المبيعات والحسابات'),trailing:const Icon(Icons.chevron_left),onTap:()=>widget.onTab(3)),
+      ListTile(contentPadding:const EdgeInsets.symmetric(horizontal:14,vertical:4),leading:const Icon(Icons.assessment_outlined,color:Color(0xFFE39A38)),title:const Text('التقارير',style:TextStyle(fontWeight:FontWeight.w700)),subtitle:const Text('ملخصات المبيعات والحسابات'),trailing:const Icon(Icons.chevron_left),onTap:()=>widget.onTab(3)),
     ])),
   ]));
 }
