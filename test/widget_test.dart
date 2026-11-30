@@ -15,7 +15,7 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
 
     expect(find.text('تونة بلس'), findsWidgets);
-    expect(find.text('لوحة إدارة المبيعات والمخزون والعملاء'), findsOneWidget);
+    expect(find.text('إدارة المبيعات والمخزون بكل سهولة'), findsOneWidget);
     expect(find.text('ملخص الحسابات'), findsOneWidget);
     // The dashboard is a lazy ListView; scroll to build lower sections before asserting them.
     await tester.scrollUntilVisible(
