@@ -969,7 +969,7 @@ class _DashboardState extends State<Dashboard> {
     ]),
   );
   Widget metric(String label,String value,IconData icon,{Color accent=const Color(0xFF2875A8)})=>Container(
-    decoration:BoxDecoration(color:Theme.of(context).cardTheme.color,borderRadius:BorderRadius.circular(18),border:Border.all(color:Theme.of(context).brightness==Brightness.dark?const Color(0xFF26394B):const Color(0xFFE5ECF2)),
+    decoration:BoxDecoration(color:Theme.of(context).cardTheme.color,borderRadius:BorderRadius.circular(18),border:Border.all(color:Theme.of(context).brightness==Brightness.dark?const Color(0xFF26394B):const Color(0xFFE5ECF2))),
     child:Padding(padding:const EdgeInsets.all(13),child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[
       Container(width:35,height:35,decoration:BoxDecoration(color:accent.withValues(alpha:0.12),borderRadius:BorderRadius.circular(11)),child:Icon(icon,color:accent,size:19)),
       const SizedBox(height:10),
