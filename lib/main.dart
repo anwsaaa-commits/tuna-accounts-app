@@ -2338,7 +2338,7 @@ class _FullInventoryPageState extends State<FullInventoryPage> {
     Icon(icon,color:accent,size:22),const SizedBox(height:8),Text(label,style:TextStyle(color:Theme.of(context).colorScheme.onSurfaceVariant,fontSize:12),maxLines:2),
     const SizedBox(height:6),Text(value,style:TextStyle(color:accent,fontSize:16,fontWeight:FontWeight.bold),maxLines:1,overflow:TextOverflow.ellipsis),
   ])));
-  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('الجرد الشامل'),subtitle:const Text('جرد تفصيلي لكل دفعات الشراء')),body:FutureBuilder<void>(future:loading,builder:(context,s){
+  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[Text('الجرد الشامل'),Text('جرد تفصيلي لكل دفعات الشراء',style:TextStyle(fontSize:12,fontWeight:FontWeight.normal))])),body:FutureBuilder<void>(future:loading,builder:(context,s){
     if(s.hasError)return Center(child:Text('تعذر تحميل الجرد: ${s.error}'));
     if(s.connectionState!=ConnectionState.done)return const Center(child:CircularProgressIndicator());
     final gross=batches.fold<num>(0,(sum,b)=>sum+(b['gross_kg'] as num));
