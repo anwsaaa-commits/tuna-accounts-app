@@ -970,25 +970,20 @@ class _DashboardState extends State<Dashboard> {
   );
   Widget metric(String label,String value,IconData icon,{Color accent=const Color(0xFF2875A8)})=>Container(
     decoration:BoxDecoration(color:Theme.of(context).cardTheme.color,borderRadius:BorderRadius.circular(18),border:Border.all(color:Theme.of(context).brightness==Brightness.dark?const Color(0xFF26394B):const Color(0xFFE5ECF2))),
-    child:Padding(padding:const EdgeInsets.all(13),child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[
-      Container(width:35,height:35,decoration:BoxDecoration(color:accent.withValues(alpha:0.12),borderRadius:BorderRadius.circular(11)),child:Icon(icon,color:accent,size:19)),
-      const SizedBox(height:10),
-      Text(label,style:TextStyle(fontSize:11.5,color:Theme.of(context).colorScheme.onSurfaceVariant,fontWeight:FontWeight.w600),maxLines:2,overflow:TextOverflow.ellipsis),
-      const SizedBox(height:5),
-      FittedBox(fit:BoxFit.scaleDown,alignment:Alignment.centerRight,child:Text(value,style:TextStyle(fontSize:16.5,color:accent,fontWeight:FontWeight.w800))),
+    child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisAlignment:MainAxisAlignment.center,children:[
+      Row(children:[Container(width:34,height:34,decoration:BoxDecoration(color:accent.withValues(alpha:0.12),borderRadius:BorderRadius.circular(10)),child:Icon(icon,color:accent,size:18)),const Spacer()]),
+      const SizedBox(height:9),Text(label,style:TextStyle(fontSize:12,color:Theme.of(context).colorScheme.onSurfaceVariant,fontWeight:FontWeight.w600),maxLines:2,overflow:TextOverflow.ellipsis),
+      const SizedBox(height:7),SizedBox(width:double.infinity,child:Text(value,textAlign:TextAlign.end,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(fontSize:17,color:accent,fontWeight:FontWeight.w800))),
     ])),
   );
   Widget actionTile(String title,String subtitle,IconData icon,VoidCallback onTap,{bool primary=false})=>Material(
-    color:Theme.of(context).cardTheme.color,
-    borderRadius:BorderRadius.circular(17),
+    color:Theme.of(context).cardTheme.color,borderRadius:BorderRadius.circular(17),
     child:InkWell(onTap:onTap,borderRadius:BorderRadius.circular(17),child:Container(
-      padding:const EdgeInsets.all(13),decoration:BoxDecoration(borderRadius:BorderRadius.circular(17),border:Border.all(color:Theme.of(context).brightness==Brightness.dark?const Color(0xFF26394B):const Color(0xFFE5ECF2))),
-      child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-        Container(width:40,height:40,decoration:BoxDecoration(color:(primary?const Color(0xFF2875A8):const Color(0xFF28A6A0)).withValues(alpha:0.12),borderRadius:BorderRadius.circular(12)),child:Icon(icon,color:primary?const Color(0xFF2875A8):const Color(0xFF28A6A0))),
-        const Spacer(),
-        Text(title,style:const TextStyle(fontWeight:FontWeight.w800,fontSize:14)),
-        const SizedBox(height:4),
-        Text(subtitle,style:TextStyle(fontSize:11,color:Theme.of(context).colorScheme.onSurfaceVariant),maxLines:2,overflow:TextOverflow.ellipsis),
+      padding:const EdgeInsets.all(12),decoration:BoxDecoration(borderRadius:BorderRadius.circular(17),border:Border.all(color:Theme.of(context).brightness==Brightness.dark?const Color(0xFF26394B):const Color(0xFFE5ECF2))),
+      child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisAlignment:MainAxisAlignment.center,children:[
+        Container(width:38,height:38,decoration:BoxDecoration(color:(primary?const Color(0xFF2875A8):const Color(0xFF28A6A0)).withValues(alpha:0.12),borderRadius:BorderRadius.circular(11)),child:Icon(icon,color:primary?const Color(0xFF2875A8):const Color(0xFF28A6A0))),
+        const SizedBox(height:10),Text(title,style:const TextStyle(fontWeight:FontWeight.w800,fontSize:14),maxLines:1,overflow:TextOverflow.ellipsis),
+        const SizedBox(height:4),Text(subtitle,style:TextStyle(fontSize:11,color:Theme.of(context).colorScheme.onSurfaceVariant),maxLines:2,overflow:TextOverflow.ellipsis),
       ]),
     )),
   );
@@ -1008,7 +1003,7 @@ class _DashboardState extends State<Dashboard> {
     ),
     if(s.hasError)Padding(padding:const EdgeInsets.only(top:12),child:Text('تعذر تحميل البيانات: ${s.error}')),
     sectionTitle('ملخص الحسابات','مؤشرات المتجر في لمحة واحدة',Icons.analytics_outlined),
-    GridView.count(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),crossAxisCount:2,mainAxisSpacing:10,crossAxisSpacing:10,childAspectRatio:1.38,children:[
+    GridView.count(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),crossAxisCount:2,mainAxisSpacing:10,crossAxisSpacing:10,childAspectRatio:1.02,children:[
       metric('إجمالي المبيعات',money(s.data?['sales']??0),Icons.point_of_sale,accent:const Color(0xFF2875A8)),
       metric('المبالغ المحصلة',money(s.data?['paid']??0),Icons.payments_outlined,accent:const Color(0xFF28A6A0)),
       metric((s.data?['debtReliable']??1)<=0?'المديونية غير موثوقة':'الرصيد المستحق',(s.data?['debtReliable']??1)<=0?'راجع التحصيلات':money(s.data?['debt']??0),Icons.account_balance_wallet_outlined,accent:const Color(0xFFE39A38)),
@@ -1018,7 +1013,7 @@ class _DashboardState extends State<Dashboard> {
     if((s.data?['unallocatedSoldKg']??0)>0.0001)Card(color:Colors.orange.withValues(alpha:0.12),child:Padding(padding:const EdgeInsets.all(12),child:Text('تنبيه محاسبي: يوجد وزن مبيعات غير موزع على المخزون مقدار ${(s.data?['unallocatedSoldKg']??0).toStringAsFixed(3)} كجم. راجع عمليات الشراء والمبيعات قبل اعتماد الربح.',style:const TextStyle(color:Colors.orange,fontWeight:FontWeight.bold)))),
     if((s.data?['debtReliable']??1)<=0)Card(color:Colors.orange.withValues(alpha:0.12),child:const Padding(padding:EdgeInsets.all(12),child:Text('تنبيه محاسبي: توجد تحصيلات غير مرتبطة بعميل صالح أو تتجاوز إجمالي المديونية. راجع سجل التحصيلات.',style:TextStyle(color:Colors.orange,fontWeight:FontWeight.bold)))),
     sectionTitle('العمليات السريعة','اختصارات للمهام الأكثر استخدامًا',Icons.bolt),
-    GridView.count(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),crossAxisCount:2,mainAxisSpacing:10,crossAxisSpacing:10,childAspectRatio:1.45,children:[
+    GridView.count(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),crossAxisCount:2,mainAxisSpacing:10,crossAxisSpacing:10,childAspectRatio:1.08,children:[
       actionTile('بيع جديد','إنشاء فاتورة بيع',Icons.add_shopping_cart,()=>newSale(context).then((_)=>setState(()=>data=DB.instance.totals())),primary:true),
       actionTile('إضافة عميل','حفظ بيانات عميل',Icons.person_add_alt_1,()=>newCustomer(context).then((_)=>setState(()=>data=DB.instance.totals()))),
       actionTile('الحجوزات','الكميات القادمة',Icons.event_available,()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const ReservationsPage()))),
@@ -1880,58 +1875,8 @@ class _PrivateCostPageState extends State<PrivateCostPage> {
   @override void initState(){super.initState();entries=DB.instance.privateBatches();expenseEntries=DB.instance.expenses();}
   void reloadEntries(){entries=DB.instance.privateBatches();expenseEntries=DB.instance.expenses();}
   Future<void> showGlobalInventory() async {
-    final batches=await DB.instance.batchStocks();
-    final totals=await DB.instance.totals();
-    final batchReports=<Map<String,Object?>>[];
-    for(final batch in batches){batchReports.add(await DB.instance.privateBatchStatement(batch['id'] as int));}
     if(!mounted)return;
-    final actualController=TextEditingController();
-    double gross=0,net=0,sold=0,remaining=0,cost=0;
-    for(final b in batches){
-      gross+=(b['gross_kg'] as num).toDouble();
-      net+=(b['net_kg'] as num).toDouble();
-      sold+=(b['sold_kg'] as num).toDouble();
-      remaining+=(b['remaining_kg'] as num).toDouble();
-      cost+=(b['total_cost'] as num).toDouble();
-    }
-    await showDialog<void>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialog)=>AlertDialog(
-      title:const Text('الجرد الشامل — عرض فقط'),
-      content:SizedBox(width:double.maxFinite,height:MediaQuery.of(ctx).size.height*0.65,child:SingleChildScrollView(child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-        const Text('تجميع لكل دفعات الشراء دون تغيير أرصدتها.',style:TextStyle(color:Colors.orange,fontSize:12)),
-        const Divider(),
-        const Text('تفاصيل كل دفعة — جرد مستقل',style:TextStyle(fontWeight:FontWeight.bold,color:gold,fontSize:16)),
-        if(batchReports.isEmpty)const Padding(padding:EdgeInsets.all(12),child:Text('لا توجد دفعات مسجلة.')),
-        if(batchReports.isNotEmpty)SingleChildScrollView(scrollDirection:Axis.horizontal,child:DataTable(
-          headingRowColor:WidgetStateProperty.all(gold.withValues(alpha:0.16)),
-          columns:const [DataColumn(label:Text('الدفعة')),DataColumn(label:Text('الصافي كجم')),DataColumn(label:Text('المباع كجم')),DataColumn(label:Text('المتبقي كجم')),DataColumn(label:Text('تكلفة المباع')),DataColumn(label:Text('الربح المحقق'))],
-          rows:batchReports.map((report){final batch=report['batch'] as Map<String,Object?>;return DataRow(cells:[
-            DataCell(Text(batch['name']?.toString().isNotEmpty==true?batch['name'].toString():'دفعة ${batch['id']}')),
-            DataCell(Text((report['netKg'] as num).toStringAsFixed(3))),
-            DataCell(Text((report['soldKg'] as num).toStringAsFixed(3))),
-            DataCell(Text((report['remainingKg'] as num).toStringAsFixed(3))),
-            DataCell(Text(money(report['costOfSold'] as num))),
-            DataCell(Text((report['profitReliable'] as bool? ?? false)?money(report['profit'] as num):'غير متاح',style:TextStyle(color:(report['profitReliable'] as bool? ?? false)?Colors.green:Colors.orange,fontWeight:FontWeight.bold))),
-          ]);}).toList(),
-        )),
-        const Divider(),
-        Text('الوزن الإجمالي المشترى: ${gross.toStringAsFixed(3)} كجم'),
-        Text('الوزن الصافي بعد التقطيع: ${net.toStringAsFixed(3)} كجم'),
-        Text('الوزن المباع (حسب تخصيص الدفعات): ${sold.toStringAsFixed(3)} كجم'),
-        Text('المخزون النظري المتبقي: ${remaining.toStringAsFixed(3)} كجم',style:const TextStyle(fontWeight:FontWeight.bold,color:gold)),
-        Text('تكلفة الشراء الأساسية: ${money(cost)}'),
-        Text('إجمالي إيرادات المبيعات: ${money(totals['sales']??0)}'),
-        Text('تكلفة البضاعة المباعة (شاملة مصروف الدفعات): ${money(totals['costOfSold']??0)}'),
-        Text('إجمالي المصروفات المسجلة: ${money(totals['expenses']??0)}'),
-        Text('المصروفات العامة غير الموزعة على الشحنات: ${money(totals['expensesAllocated']??0)} (تُخصم من الربح الإجمالي)',style:const TextStyle(fontSize:12,color:Colors.orange)),
-        Text('الربح النهائي بعد تصفية كل المخزون: ${money(totals['netProfit']??0)}'),
-        const Divider(),
-        TextField(controller:actualController,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'الوزن الفعلي الذي قمت بوزنه (كجم)',border:OutlineInputBorder()),onChanged:(_)=>setDialog((){})),
-        if(actualController.text.trim().isNotEmpty&&double.tryParse(actualController.text.trim())!=null)
-          Text('فرق الجرد: ${(double.parse(actualController.text.trim())-remaining).toStringAsFixed(3)} كجم • ${double.parse(actualController.text.trim())>=remaining?'زيادة':'عجز'}',style:const TextStyle(fontWeight:FontWeight.bold)),
-      ]))),
-      actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('إغلاق'))],
-    )));
-    actualController.dispose();
+    await Navigator.push(context,MaterialPageRoute(builder:(_)=>const FullInventoryPage()));
   }
   Future<void> addEntry() async {
     final batchName = TextEditingController();
@@ -2373,6 +2318,71 @@ class _PrivateCostPageState extends State<PrivateCostPage> {
     ]);
   }));
 }
+class FullInventoryPage extends StatefulWidget {
+  const FullInventoryPage({super.key});
+  @override State<FullInventoryPage> createState()=>_FullInventoryPageState();
+}
+class _FullInventoryPageState extends State<FullInventoryPage> {
+  late Future<void> loading;
+  List<Map<String,Object?>> batches=[];
+  List<Map<String,Object?>> reports=[];
+  Map<String,num> totals={};
+  @override void initState(){super.initState();loading=load();}
+  Future<void> load() async {
+    batches=await DB.instance.batchStocks();
+    totals=await DB.instance.totals();
+    reports=[];
+    for(final b in batches){reports.add(await DB.instance.privateBatchStatement(b['id'] as int));}
+  }
+  Widget stat(String label,String value,IconData icon,Color accent)=>Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+    Icon(icon,color:accent,size:22),const SizedBox(height:8),Text(label,style:TextStyle(color:Theme.of(context).colorScheme.onSurfaceVariant,fontSize:12),maxLines:2),
+    const SizedBox(height:6),Text(value,style:TextStyle(color:accent,fontSize:16,fontWeight:FontWeight.bold),maxLines:1,overflow:TextOverflow.ellipsis),
+  ])));
+  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('الجرد الشامل'),subtitle:const Text('جرد تفصيلي لكل دفعات الشراء')),body:FutureBuilder<void>(future:loading,builder:(context,s){
+    if(s.hasError)return Center(child:Text('تعذر تحميل الجرد: ${s.error}'));
+    if(s.connectionState!=ConnectionState.done)return const Center(child:CircularProgressIndicator());
+    final gross=batches.fold<num>(0,(sum,b)=>sum+(b['gross_kg'] as num));
+    final net=batches.fold<num>(0,(sum,b)=>sum+(b['net_kg'] as num));
+    final sold=batches.fold<num>(0,(sum,b)=>sum+(b['sold_kg'] as num));
+    final remaining=batches.fold<num>(0,(sum,b)=>sum+(b['remaining_kg'] as num));
+    final cost=batches.fold<num>(0,(sum,b)=>sum+(b['total_cost'] as num));
+    return ListView(padding:const EdgeInsets.all(12),children:[
+      Card(color:const Color(0xFF19384F),child:Padding(padding:const EdgeInsets.all(16),child:Row(children:[const Icon(Icons.inventory_2_rounded,color:gold,size:30),const SizedBox(width:12),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('الجرد التفصيلي',style:TextStyle(color:Colors.white,fontWeight:FontWeight.bold,fontSize:18)),const SizedBox(height:4),Text('عدد الدفعات: ${batches.length}',style:const TextStyle(color:Colors.white70))]))]))),
+      GridView.count(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),crossAxisCount:2,childAspectRatio:1.4,mainAxisSpacing:8,crossAxisSpacing:8,children:[
+        stat('الوزن الإجمالي','${gross.toStringAsFixed(3)} كجم',Icons.scale,Color(0xFF2875A8)),
+        stat('الصافي بعد التقطيع','${net.toStringAsFixed(3)} كجم',Icons.cut,Color(0xFF28A6A0)),
+        stat('الوزن المباع','${sold.toStringAsFixed(3)} كجم',Icons.shopping_cart,Color(0xFF2875A8)),
+        stat('المخزون المتبقي','${remaining.toStringAsFixed(3)} كجم',Icons.inventory,Color(0xFFE39A38)),
+        stat('تكلفة الشراء',money(cost),Icons.payments,Color(0xFFE39A38)),
+        stat('إيرادات المبيعات',money(totals['sales']??0),Icons.receipt_long,Color(0xFF28A6A0)),
+      ]),
+      Card(child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        const Text('تفاصيل الدفعات — جدول الجرد',style:TextStyle(fontWeight:FontWeight.bold,fontSize:16)),
+        const SizedBox(height:5),const Text('اسحب الجدول أفقيًا لعرض الأعمدة الإضافية.',style:TextStyle(fontSize:11,color:Colors.grey)),const SizedBox(height:10),
+        if(reports.isEmpty)const Center(child:Padding(padding:EdgeInsets.all(18),child:Text('لا توجد دفعات مسجلة.'))),
+        if(reports.isNotEmpty)SingleChildScrollView(scrollDirection:Axis.horizontal,child:DataTable(
+          columnSpacing:18,headingRowHeight:48,dataRowMinHeight:52,dataRowMaxHeight:68,headingRowColor:WidgetStateProperty.all(gold.withValues(alpha:0.18)),
+          columns:const [DataColumn(label:Text('الدفعة')),DataColumn(label:Text('الصافي كجم')),DataColumn(label:Text('مباع كجم')),DataColumn(label:Text('متبقي كجم')),DataColumn(label:Text('تكلفة المباع')),DataColumn(label:Text('الربح المحقق'))],
+          rows:reports.map((report){final batch=report['batch'] as Map<String,Object?>;final reliable=report['profitReliable'] as bool? ?? false;return DataRow(cells:[
+            DataCell(Text(batch['name']?.toString().isNotEmpty==true?batch['name'].toString():'دفعة ${batch['id']}')),
+            DataCell(Text((report['netKg'] as num).toStringAsFixed(3))),
+            DataCell(Text((report['soldKg'] as num).toStringAsFixed(3))),
+            DataCell(Text((report['remainingKg'] as num).toStringAsFixed(3))),
+            DataCell(Text(money(report['costOfSold'] as num))),
+            DataCell(Text(reliable?money(report['profit'] as num):'غير متاح',style:TextStyle(color:reliable?Color(0xFF28A6A0):Colors.orange,fontWeight:FontWeight.bold))),
+          ]);}).toList(),
+        )),
+      ]))),
+      Card(child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        const Text('ملخص الحسابات',style:TextStyle(fontWeight:FontWeight.bold,fontSize:16)),const SizedBox(height:8),
+        Text('تكلفة البضاعة المباعة: ${money(totals['costOfSold']??0)}'),Text('إجمالي المصروفات: ${money(totals['expenses']??0)}'),
+        Text('صافي الربح: ${money(totals['netProfit']??0)}',style:const TextStyle(color:Color(0xFF28A6A0),fontWeight:FontWeight.bold)),
+      ]))),
+      const SizedBox(height:10),FilledButton.icon(onPressed:()=>Navigator.pop(context),icon:const Icon(Icons.arrow_back),label:const Text('عودة إلى حسابات الشراء')),
+    ]);
+  }));
+}
+
 class SettingsPage extends StatefulWidget{const SettingsPage({super.key});@override State<SettingsPage> createState()=>_SettingsPageState();}
 class _SettingsPageState extends State<SettingsPage>{
   final store=TextEditingController(),phone=TextEditingController(),price=TextEditingController(),bank=TextEditingController(),owner=TextEditingController(),address=TextEditingController();
