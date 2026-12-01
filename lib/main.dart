@@ -473,6 +473,29 @@ class DB {
   }
   // Financial-only invoice edits: keep weight/customer/batch allocation immutable.
   // Pooled customer receipts must remain fully covered after the revised invoice balance.
+  Future<int> markInvoicePaid(int saleId) async {
+    final db=await database;
+    return _guardedWrite('invoice-paid:$saleId',()=>db.transaction((txn) async {
+      final rows=await txn.query('sales',where:'id=?',whereArgs:[saleId],limit:1);
+      if(rows.isEmpty)throw Exception('الفاتورة غير موجودة');
+      final sale=rows.first;final customerId=sale['customer_id'] as int?;
+      if(customerId==null)throw Exception('لا يمكن تسديد فاتورة بدون حساب عميل');
+      final total=sale['total'] as num, paid=sale['paid'] as num;
+      if(sale['kind']!='آجل'||paid>=total)throw Exception('الفاتورة مدفوعة بالفعل أو ليست فاتورة آجلة');
+      final customerSales=await txn.query('sales',where:'customer_id=?',whereArgs:[customerId]);
+      final receipts=await txn.query('collections',where:'customer_id=?',whereArgs:[customerId]);
+      final totals=customerSales.map((row)=>row['total'] as num).toList();
+      final payments=customerSales.map((row)=>row['paid'] as num).toList();
+      final receiptAmounts=receipts.map((row)=>row['amount'] as num).toList();
+      if(!customerCollectionLedgerIntegrityAllowed(totals,payments,receiptAmounts))throw Exception('كشف حساب العميل غير متوازن؛ راجع التحصيلات قبل التسديد.');
+      final outstanding=customerSales.fold<num>(0,(sum,row)=>sum+(row['total'] as num)-(row['paid'] as num));
+      final collected=receipts.fold<num>(0,(sum,row)=>sum+(row['amount'] as num);
+      if(!customerInvoiceEditCollectionCoverageAllowed(outstanding,total-paid,collected,0))throw Exception('لا يمكن تسديد الفاتورة بسبب تحصيلات سابقة تحتاج مراجعة الرصيد.');
+      final oldNote=(sale['note'] as String? ?? '').trim();
+      final note=oldNote.isEmpty?'تم تسديد الفاتورة بالكامل':'$oldNote • تم تسديد الفاتورة بالكامل';
+      return txn.update('sales',{'paid':total.toInt(),'kind':'نقدي','note':note},where:'id=?',whereArgs:[saleId]);
+    }));
+  }
   Future<int> updateSaleFinancialDetails(int saleId, int price, int paid, String note) async {
     if (price <= 0 || paid < 0) throw Exception('تحقق من السعر والمدفوع');
     final db = await database;
@@ -1472,6 +1495,17 @@ class _InvoicePageState extends State<InvoicePage>{
     price.dispose();paid.dispose();note.dispose();
   }
   void openInvoice(Map<String,Object?> sale)=>Navigator.push(context,MaterialPageRoute(builder:(_)=>InvoicePreview(sale:sale)));
+  Future<void> confirmInvoicePaid(Map<String,Object?> sale) async {
+    final due=(sale['total'] as num)-(sale['paid'] as num);
+    if(due<=0||sale['kind']!='آجل'||sale['customer_id']==null)return;
+    final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+      title:const Text('تأكيد سداد الفاتورة'),
+      content:Text('تأكيد استلام مبلغ ${money(due)} ريال يمني للفاتورة ${sale['invoice']} وتسديدها بالكامل؟'),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('إلغاء')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('تأكيد الدفع'))]));
+    if(ok!=true)return;
+    try{await DB.instance.markInvoicePaid(sale['id'] as int);if(mounted)setState(()=>future=DB.instance.sales());if(mounted)showMessage(context,'تم تسجيل سداد الفاتورة وإضافته للمبالغ المحصلة');}
+    catch(e){if(mounted)showMessage(context,e.toString().replaceFirst('Exception: ',''));}
+  }
   @override Widget build(BuildContext context)=>FutureBuilder<List<Map<String,Object?>>>(
     future:future,builder:(context,s)=>ListView(padding:const EdgeInsets.all(12),children:[
       FilledButton.icon(onPressed:()=>newSale(context).then((_)=>setState(()=>future=DB.instance.sales())),icon:const Icon(Icons.add),label:const Text('بيع جديد')),
@@ -1482,6 +1516,8 @@ class _InvoicePageState extends State<InvoicePage>{
         subtitle:Text('${v['kg']} كجم | ${v['kind']} | ${dateLabel(v['created'] as String)}\nمدفوع: ${money(v['paid'] as num)}'),
         leading:const Icon(Icons.receipt,color:gold),
         trailing:Wrap(children:[
+          if(v['kind']=='آجل'&&(v['paid'] as num)<(v['total'] as num)&&v['customer_id']!=null)
+            IconButton(tooltip:'تم دفع الفاتورة',icon:const Icon(Icons.check_circle_outline,color:Colors.green),onPressed:()=>confirmInvoicePaid(v)),
           IconButton(tooltip:'عرض الفاتورة',icon:const Icon(Icons.visibility,color:gold),onPressed:()=>openInvoice(v)),
           IconButton(tooltip:'تعديل الفاتورة',icon:const Icon(Icons.edit_outlined),onPressed:()=>editInvoice(v)),
           IconButton(icon:const Icon(Icons.delete,color:Colors.red),onPressed:()async{
