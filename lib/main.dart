@@ -2343,9 +2343,9 @@ class _FullInventoryPageState extends State<FullInventoryPage> {
     reports=[];
     for(final b in batches){reports.add(await DB.instance.privateBatchStatement(b['id'] as int));}
   }
-  Widget stat(String label,String value,IconData icon,Color accent)=>Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-    Icon(icon,color:accent,size:22),const SizedBox(height:8),Text(label,style:TextStyle(color:Theme.of(context).colorScheme.onSurfaceVariant,fontSize:12),maxLines:2),
-    const SizedBox(height:6),Text(value,style:TextStyle(color:accent,fontSize:16,fontWeight:FontWeight.bold),maxLines:1,overflow:TextOverflow.ellipsis),
+  Widget stat(String label,String value,IconData icon,Color accent)=>Card(child:Padding(padding:const EdgeInsets.symmetric(horizontal:12,vertical:14),child:Column(mainAxisAlignment:MainAxisAlignment.center,crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
+    Icon(icon,color:accent,size:22),const SizedBox(height:7),Text(label,style:TextStyle(color:Theme.of(context).colorScheme.onSurfaceVariant,fontSize:12,height:1.2),maxLines:2,overflow:TextOverflow.ellipsis),
+    const SizedBox(height:7),SizedBox(width:double.infinity,child:FittedBox(fit:BoxFit.scaleDown,alignment:Alignment.centerRight,child:Text(value,style:TextStyle(color:accent,fontSize:16,fontWeight:FontWeight.bold),maxLines:1,softWrap:false))),
   ])));
   @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[Text('الجرد الشامل'),Text('جرد تفصيلي لكل دفعات الشراء',style:TextStyle(fontSize:12,fontWeight:FontWeight.normal))])),body:FutureBuilder<void>(future:loading,builder:(context,s){
     if(s.hasError)return Center(child:Text('تعذر تحميل الجرد: ${s.error}'));
@@ -2357,7 +2357,7 @@ class _FullInventoryPageState extends State<FullInventoryPage> {
     final cost=batches.fold<num>(0,(sum,b)=>sum+(b['total_cost'] as num));
     return ListView(padding:const EdgeInsets.all(12),children:[
       Card(color:const Color(0xFF19384F),child:Padding(padding:const EdgeInsets.all(16),child:Row(children:[const Icon(Icons.inventory_2_rounded,color:gold,size:30),const SizedBox(width:12),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('الجرد التفصيلي',style:TextStyle(color:Colors.white,fontWeight:FontWeight.bold,fontSize:18)),const SizedBox(height:4),Text('عدد الدفعات: ${batches.length}',style:const TextStyle(color:Colors.white70))]))]))),
-      GridView.count(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),crossAxisCount:2,childAspectRatio:1.4,mainAxisSpacing:8,crossAxisSpacing:8,children:[
+      GridView.count(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),crossAxisCount:2,childAspectRatio:1.12,mainAxisSpacing:10,crossAxisSpacing:10,children:[
         stat('الوزن الإجمالي','${gross.toStringAsFixed(3)} كجم',Icons.scale,Color(0xFF2875A8)),
         stat('الصافي بعد التقطيع','${net.toStringAsFixed(3)} كجم',Icons.cut,Color(0xFF28A6A0)),
         stat('الوزن المباع','${sold.toStringAsFixed(3)} كجم',Icons.shopping_cart,Color(0xFF2875A8)),
@@ -2387,7 +2387,7 @@ class _FullInventoryPageState extends State<FullInventoryPage> {
         Text('تكلفة البضاعة المباعة: ${money(totals['costOfSold']??0)}'),Text('إجمالي المصروفات: ${money(totals['expenses']??0)}'),
         Text('صافي الربح: ${money(totals['netProfit']??0)}',style:const TextStyle(color:Color(0xFF28A6A0),fontWeight:FontWeight.bold)),
       ]))),
-      const SizedBox(height:10),FilledButton.icon(onPressed:()=>Navigator.pop(context),icon:const Icon(Icons.arrow_back),label:const Text('عودة إلى حسابات الشراء')),
+      const SizedBox(height:10),SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:()=>Navigator.pop(context),icon:const Icon(Icons.arrow_back),label:const Text('عودة إلى حسابات الشراء'))),
     ]);
   }));
 }
