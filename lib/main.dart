@@ -1189,11 +1189,11 @@ class _ReservationsPageState extends State<ReservationsPage> {
     final chosen=await showDialog<int>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialog)=>AlertDialog(
       title:const Text('تحويل الحجز إلى فاتورة'),
       content:Column(mainAxisSize:MainAxisSize.min,children:[
-        Text('العميل: \${reservation['customer_name']}'),
-        Text('الكمية: \${(reservation['kg'] as num).toStringAsFixed(3)} كجم'),
-        Text('الإجمالي: \${money(reservation['total'] as num)}'),
+        Text('العميل: ${reservation['customer_name']}'),
+        Text('الكمية: ${(reservation['kg'] as num).toStringAsFixed(3)} كجم'),
+        Text('الإجمالي: ${money(reservation['total'] as num)}'),
         const SizedBox(height:12),
-        DropdownButtonFormField<int>(value:selectedBatch,isExpanded:true,decoration:const InputDecoration(labelText:'اختر دفعة البيع'),items:available.map((b)=>DropdownMenuItem<int>(value:b['id'] as int,child:Text('دفعة #\${b['id']} — متبقي \${(b['remaining_kg'] as num).toStringAsFixed(3)} كجم',overflow:TextOverflow.ellipsis))).toList(),onChanged:(v)=>setDialog(()=>selectedBatch=v)),
+        DropdownButtonFormField<int>(value:selectedBatch,isExpanded:true,decoration:const InputDecoration(labelText:'اختر دفعة البيع'),items:available.map((b)=>DropdownMenuItem<int>(value:b['id'] as int,child:Text('دفعة #${b['id']} — متبقي ${(b['remaining_kg'] as num).toStringAsFixed(3)} كجم',overflow:TextOverflow.ellipsis))).toList(),onChanged:(v)=>setDialog(()=>selectedBatch=v)),
         const SizedBox(height:8),
         const Text('سيُسجل العربون كمدفوع، والباقي كدين في حساب العميل.')
       ]),
@@ -1209,7 +1209,7 @@ class _ReservationsPageState extends State<ReservationsPage> {
       if(existing==null){for(final c in clients){if((c['name'] as String? ?? '').trim().toLowerCase()==name.toLowerCase()){existing=c;break;}}}
       final customerId=existing==null?await DB.instance.addCustomer(name,phone,'تم إنشاء الحساب تلقائيًا من الحجز رقم $reservationId'):existing['id'] as int;
       final kind=deposit>=total?'نقدي':'آجل';
-      final invoiceNote='تحويل حجز رقم $reservationId إلى فاتورة حساب. \${(reservation['note'] as String? ?? '').trim()}';
+      final invoiceNote='تحويل حجز رقم $reservationId إلى فاتورة حساب. ${(reservation['note'] as String? ?? '').trim()}';
       await DB.instance.addSale(customerId,chosen,kg.toDouble(),price,deposit,kind,invoiceNote);
       await DB.instance.updateReservationStatus(reservationId,'تم تحويله للحسابات');
       if(mounted){reload();showMessage(context,'تم تحويل الحجز إلى فاتورة وإضافتها لحساب العميل بنجاح');}
