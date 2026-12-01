@@ -1701,22 +1701,74 @@ class _InvoicePreviewState extends State<InvoicePreview>{
   ]))));
 }
 Widget _invoiceRow(String label,String value,{bool strong=false})=>Padding(padding:const EdgeInsets.symmetric(vertical:5),child:Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[Text(label,style:strong?const TextStyle(fontWeight:FontWeight.bold,color:gold):null),Flexible(child:Text(value,textAlign:TextAlign.end,style:strong?const TextStyle(fontWeight:FontWeight.bold,color:gold):null))]));
-class CustomersPage extends StatefulWidget{const CustomersPage({super.key});@override State<CustomersPage> createState()=>_CustomersPageState();}
-class _CustomersPageState extends State<CustomersPage>{
-  late Future<List<Map<String,Object?>>> future;@override void initState(){super.initState();future=DB.instance.customers();}
+class CustomersPage extends StatefulWidget {
+  const CustomersPage({super.key});
+  @override State<CustomersPage> createState()=>_CustomersPageState();
+}
+class _CustomersPageState extends State<CustomersPage> {
+  late Future<List<Map<String,Object?>>> future;
+  @override void initState(){super.initState();future=DB.instance.customers();}
   void refresh()=>setState(()=>future=DB.instance.customers());
-  Future<void> editCustomer(Map<String,Object?> c)async{
-    final name=TextEditingController(text:c['name'] as String? ?? ''),phone=TextEditingController(text:c['phone'] as String? ?? ''),note=TextEditingController(text:c['note'] as String? ?? '');
-    await showDialog<void>(context:context,builder:(ctx)=>AlertDialog(title:const Text('تعديل بيانات العميل'),content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[TextField(controller:name,decoration:const InputDecoration(labelText:'اسم العميل')),TextField(controller:phone,keyboardType:TextInputType.phone,decoration:const InputDecoration(labelText:'رقم الهاتف')),TextField(controller:note,maxLines:2,decoration:const InputDecoration(labelText:'ملاحظات'))])),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('إلغاء')),FilledButton(onPressed:()async{try{await DB.instance.updateCustomer(c['id'] as int,name.text,phone.text,note.text);if(ctx.mounted)Navigator.pop(ctx);if(mounted)refresh();}catch(e){if(ctx.mounted)showMessage(ctx,e.toString().replaceFirst('Exception: ',''));}},child:const Text('حفظ التعديلات'))]));
+  Future<void> editCustomer(Map<String,Object?> c) async {
+    final name=TextEditingController(text:c['name'] as String? ?? '');
+    final phone=TextEditingController(text:c['phone'] as String? ?? '');
+    final note=TextEditingController(text:c['note'] as String? ?? '');
+    await showDialog<void>(context:context,builder:(ctx)=>AlertDialog(
+      title:const Text('تعديل بيانات العميل'),
+      content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+        TextField(controller:name,decoration:const InputDecoration(labelText:'اسم العميل')),
+        TextField(controller:phone,keyboardType:TextInputType.phone,decoration:const InputDecoration(labelText:'رقم الهاتف')),
+        TextField(controller:note,maxLines:2,decoration:const InputDecoration(labelText:'ملاحظات')),
+      ])),
+      actions:[
+        TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('إلغاء')),
+        FilledButton(onPressed:()async{
+          try{
+            await DB.instance.updateCustomer(c['id'] as int,name.text,phone.text,note.text);
+            if(ctx.mounted)Navigator.pop(ctx);
+            if(mounted)refresh();
+          }catch(e){if(ctx.mounted)showMessage(ctx,e.toString().replaceFirst('Exception: ',''));}
+        },child:const Text('حفظ التعديلات')),
+      ],
+    ));
   }
-  Future<void> deleteCustomer(Map<String,Object?> c)async{
-    final yes=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('تأكيد حذف العميل'),content:Text('حذف العميل ${c['name']}؟\nلا يمكن التراجع عن الحذف.'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('إلغاء')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),style:FilledButton.styleFrom(backgroundColor:Colors.red),child:const Text('حذف'))]));
+  Future<void> deleteCustomer(Map<String,Object?> c) async {
+    final yes=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+      title:const Text('تأكيد حذف العميل'),
+      content:Text('حذف العميل ${c['name']}؟\nلا يمكن التراجع عن الحذف.'),
+      actions:[
+        TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('إلغاء')),
+        FilledButton(onPressed:()=>Navigator.pop(ctx,true),style:FilledButton.styleFrom(backgroundColor:Colors.red),child:const Text('حذف')),
+      ],
+    ));
     if(yes!=true)return;
-    try{await DB.instance.deleteCustomer(c['id'] as int);if(mounted)refresh();}catch(e){if(mounted)showMessage(context,e.toString().replaceFirst('Exception: ',''));}
+    try{await DB.instance.deleteCustomer(c['id'] as int);if(mounted)refresh();}
+    catch(e){if(mounted)showMessage(context,e.toString().replaceFirst('Exception: ',''));}
   }
   @override Widget build(BuildContext context)=>FutureBuilder<List<Map<String,Object?>>>(future:future,builder:(context,s)=>Column(children:[
     Padding(padding:const EdgeInsets.all(10),child:FilledButton.icon(onPressed:()=>newCustomer(context).then((_)=>refresh()),icon:const Icon(Icons.person_add),label:const Text('عميل جديد'))),
-    Expanded(child:ListView(padding:const EdgeInsets.symmetric(horizontal:8,vertical:4),children:[if(s.hasError)Text('خطأ: ${s.error}') else if(!s.hasData)const Center(child:CircularProgressIndicator()) else ...s.data!.map((c)=>Card(margin:const EdgeInsets.symmetric(vertical:4),child:ListTile(dense:true,title:Text(c['name'] as String,style:const TextStyle(fontWeight:FontWeight.w700)),subtitle:Text((c['phone'] as String? ?? '').isEmpty?'لا يوجد رقم هاتف':c['phone'] as String),leading:const CircleAvatar(child:Icon(Icons.person,color:gold)),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>CustomerLedger(client:c))),trailing:PopupMenuButton<String>(tooltip:'خيارات العميل',onSelected:(v)=>v=='edit'?editCustomer(c):deleteCustomer(c),itemBuilder:(_)=>[const PopupMenuItem(value:'edit',child:Row(children:[Icon(Icons.edit_outlined),SizedBox(width:8),Text('تعديل العميل')])),const PopupMenuItem(value:'delete',child:Row(children:[Icon(Icons.delete_outline,color:Colors.red),SizedBox(width:8),Text('حذف العميل',style:TextStyle(color:Colors.red))]))])))]))
+    Expanded(child:ListView(padding:const EdgeInsets.symmetric(horizontal:8,vertical:4),children:[
+      if(s.hasError)Text('خطأ: ${s.error}')
+      else if(!s.hasData)const Center(child:CircularProgressIndicator())
+      else ...s.data!.map((c)=>Card(
+        margin:const EdgeInsets.symmetric(vertical:4),
+        child:ListTile(
+          dense:true,
+          title:Text(c['name'] as String,style:const TextStyle(fontWeight:FontWeight.w700)),
+          subtitle:Text((c['phone'] as String? ?? '').isEmpty?'لا يوجد رقم هاتف':c['phone'] as String),
+          leading:const CircleAvatar(child:Icon(Icons.person,color:gold)),
+          onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>CustomerLedger(client:c))),
+          trailing:PopupMenuButton<String>(
+            tooltip:'خيارات العميل',
+            onSelected:(v){if(v=='edit')editCustomer(c);else deleteCustomer(c);},
+            itemBuilder:(_)=>[
+              const PopupMenuItem(value:'edit',child:Row(children:[Icon(Icons.edit_outlined),SizedBox(width:8),Text('تعديل العميل')])),
+              const PopupMenuItem(value:'delete',child:Row(children:[Icon(Icons.delete_outline,color:Colors.red),SizedBox(width:8),Text('حذف العميل',style:TextStyle(color:Colors.red))])),
+            ],
+          ),
+        ),
+      )),
+    ])),
   ]));
 }
 class CustomerLedger extends StatefulWidget{const CustomerLedger({super.key,required this.client});final Map<String,Object?> client;@override State<CustomerLedger> createState()=>_CustomerLedgerState();}
