@@ -489,7 +489,7 @@ class DB {
       final receiptAmounts=receipts.map((row)=>row['amount'] as num).toList();
       if(!customerCollectionLedgerIntegrityAllowed(totals,payments,receiptAmounts))throw Exception('كشف حساب العميل غير متوازن؛ راجع التحصيلات قبل التسديد.');
       final outstanding=customerSales.fold<num>(0,(sum,row)=>sum+(row['total'] as num)-(row['paid'] as num));
-      final collected=receipts.fold<num>(0,(sum,row)=>sum+(row['amount'] as num);
+      final collected=receipts.fold<num>(0,(sum,row)=>sum+(row['amount'] as num));
       if(!customerInvoiceEditCollectionCoverageAllowed(outstanding,total-paid,collected,0))throw Exception('لا يمكن تسديد الفاتورة بسبب تحصيلات سابقة تحتاج مراجعة الرصيد.');
       final oldNote=(sale['note'] as String? ?? '').trim();
       final note=oldNote.isEmpty?'تم تسديد الفاتورة بالكامل':'$oldNote • تم تسديد الفاتورة بالكامل';
