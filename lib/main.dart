@@ -1177,6 +1177,44 @@ class _ReservationsPageState extends State<ReservationsPage> {
   late Future<List<Map<String,Object?>>> future;
   @override void initState(){super.initState();future=DB.instance.reservations();}
   void reload()=>setState(()=>future=DB.instance.reservations());
+  Future<void> convertReservation(Map<String,Object?> reservation) async {
+    final reservationId=reservation['id'] as int;
+    final status=reservation['status'] as String? ?? '';
+    if(status=='تم تحويله للحسابات'||status=='تم التسليم'||status=='ملغي'){showMessage(context,'هذا الحجز لا يمكن تحويله مرة أخرى');return;}
+    final batches=await DB.instance.batchStocks();
+    final available=batches.where((b)=>(b['remaining_kg'] as num)>0.0001).toList();
+    if(!mounted)return;
+    if(available.isEmpty){showMessage(context,'لا يوجد مخزون متاح لتحويل الحجز إلى فاتورة');return;}
+    int? selectedBatch=available.first['id'] as int;
+    final chosen=await showDialog<int>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialog)=>AlertDialog(
+      title:const Text('تحويل الحجز إلى فاتورة'),
+      content:Column(mainAxisSize:MainAxisSize.min,children:[
+        Text('العميل: \${reservation['customer_name']}'),
+        Text('الكمية: \${(reservation['kg'] as num).toStringAsFixed(3)} كجم'),
+        Text('الإجمالي: \${money(reservation['total'] as num)}'),
+        const SizedBox(height:12),
+        DropdownButtonFormField<int>(value:selectedBatch,isExpanded:true,decoration:const InputDecoration(labelText:'اختر دفعة البيع'),items:available.map((b)=>DropdownMenuItem<int>(value:b['id'] as int,child:Text('دفعة #\${b['id']} — متبقي \${(b['remaining_kg'] as num).toStringAsFixed(3)} كجم',overflow:TextOverflow.ellipsis))).toList(),onChanged:(v)=>setDialog(()=>selectedBatch=v)),
+        const SizedBox(height:8),
+        const Text('سيُسجل العربون كمدفوع، والباقي كدين في حساب العميل.')
+      ]),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('إلغاء')),FilledButton(onPressed:selectedBatch==null?null:()=>Navigator.pop(ctx,selectedBatch),child:const Text('متابعة التحويل'))]
+    )));
+    if(chosen==null||!mounted)return;
+    try{
+      final kg=reservation['kg'] as num;final price=reservation['price'] as int;final total=reservation['total'] as int;final deposit=reservation['deposit'] as int? ?? 0;
+      if(deposit>total)throw Exception('العربون المسجل أكبر من إجمالي الحجز');
+      final phone=(reservation['phone'] as String? ?? '').trim();final name=(reservation['customer_name'] as String? ?? '').trim();
+      final clients=await DB.instance.customers();Map<String,Object?>? existing;
+      if(phone.isNotEmpty){for(final c in clients){if((c['phone'] as String? ?? '').trim()==phone){existing=c;break;}}}
+      if(existing==null){for(final c in clients){if((c['name'] as String? ?? '').trim().toLowerCase()==name.toLowerCase()){existing=c;break;}}}
+      final customerId=existing==null?await DB.instance.addCustomer(name,phone,'تم إنشاء الحساب تلقائيًا من الحجز رقم $reservationId'):existing['id'] as int;
+      final kind=deposit>=total?'نقدي':'آجل';
+      final invoiceNote='تحويل حجز رقم $reservationId إلى فاتورة حساب. \${(reservation['note'] as String? ?? '').trim()}';
+      await DB.instance.addSale(customerId,chosen,kg.toDouble(),price,deposit,kind,invoiceNote);
+      await DB.instance.updateReservationStatus(reservationId,'تم تحويله للحسابات');
+      if(mounted){reload();showMessage(context,'تم تحويل الحجز إلى فاتورة وإضافتها لحساب العميل بنجاح');}
+    }catch(e){if(mounted)showMessage(context,e.toString().replaceFirst('Exception: ',''));}
+  }
   Future<void> notifyArrival(Map<String,Object?> reservation) async {
     final phone = (reservation['phone'] as String? ?? '').trim();
     if (phone.isEmpty) { showMessage(context, 'لا يوجد رقم هاتف لهذا الحجز'); return; }
@@ -1393,11 +1431,13 @@ class _ReservationsPageState extends State<ReservationsPage> {
         Text('الحالة: ${r['status']}'),
         if((r['note'] as String? ?? '').isNotEmpty)Text('ملاحظات: ${r['note']}'),
         Row(children:[
-          Expanded(child:DropdownButton<String>(isExpanded:true,value:r['status'] as String,items:['بانتظار وصول الكمية','مؤكد','تم التسليم','ملغي'].map((v)=>DropdownMenuItem(value:v,child:Text(v,overflow:TextOverflow.ellipsis))).toList(),onChanged:(v)async{if(v!=null){await DB.instance.updateReservationStatus(r['id'] as int,v);reload();}})),
+          Expanded(child:DropdownButton<String>(isExpanded:true,value:r['status'] as String,items:['بانتظار وصول الكمية','مؤكد','تم تحويله للحسابات','تم التسليم','ملغي'].map((v)=>DropdownMenuItem(value:v,child:Text(v,overflow:TextOverflow.ellipsis))).toList(),onChanged:(v)async{if(v!=null){await DB.instance.updateReservationStatus(r['id'] as int,v);reload();}})),
            IconButton(tooltip:'إشعار وصول عبر SMS',onPressed:()=>notifyArrivalSms(r),icon:const Icon(Icons.sms_outlined,color:Colors.lightBlue)),
           IconButton(tooltip:'إشعار وصول عبر واتساب',onPressed:()=>notifyArrival(r),icon:const Icon(Icons.notifications_active_outlined,color:Colors.green)),
           IconButton(tooltip:'حذف الحجز',onPressed:()async{await DB.instance.deleteReservation(r['id'] as int);reload();},icon:const Icon(Icons.delete_outline,color:Colors.red))
-        ])
+        ]),
+        if(r['status']!='تم تحويله للحسابات'&&r['status']!='تم التسليم'&&r['status']!='ملغي')
+          SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:()=>convertReservation(r),icon:const Icon(Icons.receipt_long_outlined),label:const Text('تحويل إلى الحسابات وإصدار الفاتورة')))
       ])))).toList(),
     ]);
   }));
