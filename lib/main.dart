@@ -1510,28 +1510,39 @@ class _InvoicePageState extends State<InvoicePage>{
     future:future,builder:(context,s)=>ListView(padding:const EdgeInsets.all(12),children:[
       FilledButton.icon(onPressed:()=>newSale(context).then((_)=>setState(()=>future=DB.instance.sales())),icon:const Icon(Icons.add),label:const Text('بيع جديد')),
       const SizedBox(height:8),
-      if(s.hasError)Text('خطأ: ${s.error}') else if(!s.hasData)const Center(child:CircularProgressIndicator()) else if(s.data!.isEmpty)const Padding(padding:EdgeInsets.all(20),child:Text('لا توجد فواتير')) else ...s.data!.map((v)=>Card(child:ListTile(
-        onTap:()=>openInvoice(v),
-        title:Text('${v['invoice']} • ${money(v['total'] as num)}'),
-        subtitle:Text('${v['kg']} كجم | ${v['kind']} | ${dateLabel(v['created'] as String)}\nمدفوع: ${money(v['paid'] as num)}'),
-        leading:const Icon(Icons.receipt,color:gold),
-        trailing:Wrap(children:[
-          if(v['kind']=='آجل'&&(v['paid'] as num)<(v['total'] as num)&&v['customer_id']!=null)
-            IconButton(tooltip:'تم دفع الفاتورة',icon:const Icon(Icons.check_circle_outline,color:Colors.green),onPressed:()=>confirmInvoicePaid(v)),
-          IconButton(tooltip:'عرض الفاتورة',icon:const Icon(Icons.visibility,color:gold),onPressed:()=>openInvoice(v)),
-          IconButton(tooltip:'تعديل الفاتورة',icon:const Icon(Icons.edit_outlined),onPressed:()=>editInvoice(v)),
-          IconButton(icon:const Icon(Icons.delete,color:Colors.red),onPressed:()async{
-          final confirmed=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
-            title:const Text('تأكيد حذف الفاتورة'),
-            content:Text('هل تريد حذف الفاتورة ${v['invoice']}؟\nلا يمكن التراجع عن الحذف.'),
-            actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('إلغاء')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),style:FilledButton.styleFrom(backgroundColor:Colors.red),child:const Text('حذف الفاتورة'))],
-          ));
-          if(confirmed!=true)return;
-          try{await DB.instance.deleteSale(v['id'] as int);if(mounted)setState(()=>future=DB.instance.sales());}
-          catch(e){if(mounted)showMessage(context,e.toString().replaceFirst('Exception: ',''));}
-        })
-        ])
-      ))),
+      if(s.hasError)Text('خطأ: ${s.error}') else if(!s.hasData)const Center(child:CircularProgressIndicator()) else if(s.data!.isEmpty)const Padding(padding:EdgeInsets.all(20),child:Text('لا توجد فواتير')) else ...s.data!.map((v){
+        final due=(v['total'] as num)-(v['paid'] as num);
+        final isPaid=due<=0;
+        final isCredit=v['kind']=='آجل';
+        return Card(margin:const EdgeInsets.symmetric(vertical:5,horizontal:2),child:InkWell(
+          borderRadius:BorderRadius.circular(14),onTap:()=>openInvoice(v),
+          child:Padding(padding:const EdgeInsets.symmetric(horizontal:12,vertical:9),child:Row(children:[
+            Container(width:38,height:38,decoration:BoxDecoration(color:gold.withValues(alpha:0.13),borderRadius:BorderRadius.circular(11)),child:const Icon(Icons.receipt_long,color:gold,size:20)),
+            const SizedBox(width:10),
+            Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
+              Row(children:[Expanded(child:Text('فاتورة ${v['invoice']}',style:const TextStyle(fontWeight:FontWeight.w800,fontSize:14),overflow:TextOverflow.ellipsis)),Container(padding:const EdgeInsets.symmetric(horizontal:8,vertical:3),decoration:BoxDecoration(color:(isPaid?Colors.green:isCredit?Colors.orange:Colors.blue).withValues(alpha:0.12),borderRadius:BorderRadius.circular(20)),child:Text(isPaid?'مدفوعة':isCredit?'آجلة':'نقدية',style:TextStyle(fontSize:11,fontWeight:FontWeight.bold,color:isPaid?Colors.green:isCredit?Colors.deepOrange:Colors.blue))) ]),
+              const SizedBox(height:3),
+              Text('${money(v['total'] as num)} ريال',style:const TextStyle(fontSize:16,fontWeight:FontWeight.bold)),
+              Text(dateLabel(v['created'] as String),style:TextStyle(fontSize:11,color:Theme.of(context).colorScheme.onSurfaceVariant)),
+            ])),
+            PopupMenuButton<String>(tooltip:'خيارات الفاتورة',icon:const Icon(Icons.more_vert),onSelected:(action)async{
+              if(action=='view'){openInvoice(v);}
+              else if(action=='edit'){editInvoice(v);}
+              else if(action=='paid'){confirmInvoicePaid(v);}
+              else if(action=='delete'){
+                final confirmed=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('تأكيد حذف الفاتورة'),content:Text('هل تريد حذف الفاتورة ${v['invoice']}؟\nلا يمكن التراجع عن الحذف.'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('إلغاء')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),style:FilledButton.styleFrom(backgroundColor:Colors.red),child:const Text('حذف الفاتورة'))]));
+                if(confirmed!=true)return;
+                try{await DB.instance.deleteSale(v['id'] as int);if(mounted)setState(()=>future=DB.instance.sales());}catch(e){if(mounted)showMessage(context,e.toString().replaceFirst('Exception: ',''));}
+              }
+            },itemBuilder:(_)=>[
+              const PopupMenuItem(value:'view',child:Text('فتح تفاصيل الفاتورة')),
+              const PopupMenuItem(value:'edit',child:Text('تعديل الفاتورة')),
+              if(isCredit&&!isPaid&&v['customer_id']!=null)const PopupMenuItem(value:'paid',child:Text('تم دفع الفاتورة')),
+              const PopupMenuItem(value:'delete',child:Text('حذف الفاتورة')),
+            ]),
+          ]))
+        ));
+      }),
     ]));
 }
 
