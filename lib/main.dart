@@ -1175,7 +1175,7 @@ Future<void> newCustomer(BuildContext context) async {
     TextField(controller:name,decoration:const InputDecoration(labelText:'اسم العميل')),
     TextField(controller:phone,decoration:const InputDecoration(labelText:'الهاتف'),keyboardType:TextInputType.phone),
     TextField(controller:note,decoration:const InputDecoration(labelText:'ملاحظات')),
-  ]))),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('إلغاء')),FilledButton(onPressed:()async{try{await DB.instance.addCustomer(name.text,phone.text,note.text);if(ctx.mounted)Navigator.pop(ctx);}catch(e){showMessage(ctx,e.toString());}},child:const Text('حفظ'))])));
+  ])),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('إلغاء')),FilledButton(onPressed:()async{try{await DB.instance.addCustomer(name.text,phone.text,note.text);if(ctx.mounted)Navigator.pop(ctx);}catch(e){showMessage(ctx,e.toString());}},child:const Text('حفظ'))])));
 }
 
 Future<void> newSale(BuildContext context) async {
@@ -1196,7 +1196,7 @@ Future<void> newSale(BuildContext context) async {
     TextField(controller:paidCtrl,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'المدفوع')),
     DropdownButtonFormField<String>(isExpanded: true,initialValue:type,decoration:const InputDecoration(labelText:'نوع البيع'),items:['نقدي','آجل'].map((x)=>DropdownMenuItem<String>(value:x,child:Text(x))).toList(),onChanged:(v)=>setDialog(()=>type=v??'نقدي')),
     TextField(controller:noteCtrl,decoration:const InputDecoration(labelText:'ملاحظات')),
-  ])),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('إلغاء')),FilledButton(onPressed:()async{try{
+  ]))),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('إلغاء')),FilledButton(onPressed:()async{try{
     if(batchId==null)throw Exception('اختر دفعة شراء');
     final weight=double.parse(kgCtrl.text),price=int.parse(priceCtrl.text),total=(weight*price).round();
     final paid=paidCtrl.text.trim().isEmpty?(type=='نقدي'?total:0):int.parse(paidCtrl.text);
@@ -1229,7 +1229,7 @@ class _ReservationsPageState extends State<ReservationsPage> {
         Text('الكمية: ${(reservation['kg'] as num).toStringAsFixed(3)} كجم'),
         Text('الإجمالي: ${money(reservation['total'] as num)}'),
         const SizedBox(height:12),
-        DropdownButtonFormField<int>(isExpanded: true,value:selectedBatch,isExpanded:true,decoration:const InputDecoration(labelText:'اختر دفعة البيع'),items:available.map((b)=>DropdownMenuItem<int>(value:b['id'] as int,child:Text('دفعة #${b['id']} — متبقي ${(b['remaining_kg'] as num).toStringAsFixed(3)} كجم',overflow:TextOverflow.ellipsis))).toList(),onChanged:(v)=>setDialog(()=>selectedBatch=v)),
+        DropdownButtonFormField<int>(isExpanded:true,value:selectedBatch,decoration:const InputDecoration(labelText:'اختر دفعة البيع'),items:available.map((b)=>DropdownMenuItem<int>(value:b['id'] as int,child:Text('دفعة #${b['id']} — متبقي ${(b['remaining_kg'] as num).toStringAsFixed(3)} كجم',overflow:TextOverflow.ellipsis))).toList(),onChanged:(v)=>setDialog(()=>selectedBatch=v)),
         const SizedBox(height:8),
         const Text('سيُسجل العربون كمدفوع، والباقي كدين في حساب العميل.')
       ]),
