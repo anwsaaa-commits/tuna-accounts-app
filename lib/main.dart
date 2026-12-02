@@ -342,7 +342,7 @@ class _TunaAppState extends State<TunaApp> {
         appBarTheme: AppBarTheme(backgroundColor: bg, foregroundColor: foreground, centerTitle: true, elevation: 0, scrolledUnderElevation: 0, titleTextStyle: TextStyle(color: foreground, fontSize: 20, fontWeight: FontWeight.w700)),
         cardTheme: CardThemeData(color: card, elevation: 0, margin: const EdgeInsets.only(bottom: 10), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: BorderSide(color: isDark ? const Color(0xFF26394B) : const Color(0xFFE5ECF2)))),
         textTheme: ThemeData(brightness: brightness).textTheme.apply(bodyColor: foreground, displayColor: foreground).copyWith(titleMedium: TextStyle(color: foreground, fontWeight: FontWeight.w700)),
-        inputDecorationTheme: InputDecorationTheme(filled: true, fillColor: isDark ? const Color(0xFF1E2D3D) : const Color(0xFFF7F9FC), border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: isDark ? const Color(0xFF35485B) : const Color(0xFFDCE5ED))), enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: isDark ? const Color(0xFF35485B) : const Color(0xFFDCE5ED))), focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: blue, width: 1.6))),
+        inputDecorationTheme: InputDecorationTheme(isDense: true, contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15), labelStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600), floatingLabelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700), filled: true, fillColor: isDark ? const Color(0xFF1E2D3D) : const Color(0xFFF7F9FC), border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: isDark ? const Color(0xFF35485B) : const Color(0xFFDCE5ED))), enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: isDark ? const Color(0xFF35485B) : const Color(0xFFDCE5ED))), focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: blue, width: 1.6))),
         dialogTheme: DialogThemeData(backgroundColor: card, surfaceTintColor: Colors.transparent, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)), titleTextStyle: TextStyle(color: foreground, fontSize: 19, fontWeight: FontWeight.w800), contentTextStyle: TextStyle(color: foreground, fontSize: 14)),
         snackBarTheme: SnackBarThemeData(backgroundColor: isDark ? const Color(0xFF26394B) : const Color(0xFF18334D), contentTextStyle: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600), behavior: SnackBarBehavior.floating, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
         popupMenuTheme: PopupMenuThemeData(color: card, surfaceTintColor: Colors.transparent, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)), textStyle: TextStyle(color: foreground, fontWeight: FontWeight.w600)),
@@ -1175,7 +1175,7 @@ Future<void> newCustomer(BuildContext context) async {
     TextField(controller:name,decoration:const InputDecoration(labelText:'اسم العميل')),
     TextField(controller:phone,decoration:const InputDecoration(labelText:'الهاتف'),keyboardType:TextInputType.phone),
     TextField(controller:note,decoration:const InputDecoration(labelText:'ملاحظات')),
-  ])),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('إلغاء')),FilledButton(onPressed:()async{try{await DB.instance.addCustomer(name.text,phone.text,note.text);if(ctx.mounted)Navigator.pop(ctx);}catch(e){showMessage(ctx,e.toString());}},child:const Text('حفظ'))])));
+  ]))),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('إلغاء')),FilledButton(onPressed:()async{try{await DB.instance.addCustomer(name.text,phone.text,note.text);if(ctx.mounted)Navigator.pop(ctx);}catch(e){showMessage(ctx,e.toString());}},child:const Text('حفظ'))])));
 }
 
 Future<void> newSale(BuildContext context) async {
@@ -1188,13 +1188,13 @@ Future<void> newSale(BuildContext context) async {
   int? batchId=availableBatches.first['id'] as int;
   final kgCtrl=TextEditingController(),priceCtrl=TextEditingController(text:await DB.instance.setting('price','6500')),paidCtrl=TextEditingController(),noteCtrl=TextEditingController();
   String type='نقدي';
-  await showDialog<void>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialog)=>AlertDialog(title:const Text('بيع تونة'),content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
-    DropdownButtonFormField<int>(initialValue:batchId,decoration:const InputDecoration(labelText:'دفعة الشراء — البيع منها فقط'),items:availableBatches.map((b)=>DropdownMenuItem<int>(value:b['id'] as int,child:Text('شراء رقم ${b['id']} • المتبقي ${(b['remaining_kg'] as num).toStringAsFixed(3)} كجم'))).toList(),onChanged:(v)=>setDialog(()=>batchId=v)),
-    DropdownButtonFormField<int>(initialValue:customerId,decoration:const InputDecoration(labelText:'العميل (اختياري — اتركه فارغًا للبيع النقدي)'),items:[const DropdownMenuItem<int>(value:null,child:Text('بيع نقدي بدون تسجيل عميل')), ...clients.map((c)=>DropdownMenuItem<int>(value:c['id'] as int,child:Text(c['name'] as String)))],onChanged:(v)=>setDialog(()=>customerId=v)),
+  await showDialog<void>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialog)=>AlertDialog(title:const Text('بيع تونة'),content:SizedBox(width:double.maxFinite,child:SingleChildScrollView(child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,mainAxisSize:MainAxisSize.min,children:[
+    DropdownButtonFormField<int>(isExpanded: true,initialValue:batchId,decoration:const InputDecoration(labelText:'دفعة الشراء — البيع منها فقط'),items:availableBatches.map((b)=>DropdownMenuItem<int>(value:b['id'] as int,child:Text('شراء رقم ${b['id']} • المتبقي ${(b['remaining_kg'] as num).toStringAsFixed(3)} كجم',maxLines:1,overflow:TextOverflow.ellipsis,textAlign:TextAlign.right))).toList(),onChanged:(v)=>setDialog(()=>batchId=v)),
+    DropdownButtonFormField<int>(isExpanded: true,initialValue:customerId,decoration:const InputDecoration(labelText:'العميل (اختياري — اتركه فارغًا للبيع النقدي)'),items:[const DropdownMenuItem<int>(value:null,child:Text('بيع نقدي بدون تسجيل عميل')), ...clients.map((c)=>DropdownMenuItem<int>(value:c['id'] as int,child:Text(c['name'] as String,maxLines:1,overflow:TextOverflow.ellipsis, textAlign:TextAlign.right)))],onChanged:(v)=>setDialog(()=>customerId=v)),
     TextField(controller:kgCtrl,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'الوزن بالكيلو')),
     TextField(controller:priceCtrl,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'سعر الكيلو')),
     TextField(controller:paidCtrl,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'المدفوع')),
-    DropdownButtonFormField<String>(initialValue:type,decoration:const InputDecoration(labelText:'نوع البيع'),items:['نقدي','آجل'].map((x)=>DropdownMenuItem<String>(value:x,child:Text(x))).toList(),onChanged:(v)=>setDialog(()=>type=v??'نقدي')),
+    DropdownButtonFormField<String>(isExpanded: true,initialValue:type,decoration:const InputDecoration(labelText:'نوع البيع'),items:['نقدي','آجل'].map((x)=>DropdownMenuItem<String>(value:x,child:Text(x))).toList(),onChanged:(v)=>setDialog(()=>type=v??'نقدي')),
     TextField(controller:noteCtrl,decoration:const InputDecoration(labelText:'ملاحظات')),
   ])),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('إلغاء')),FilledButton(onPressed:()async{try{
     if(batchId==null)throw Exception('اختر دفعة شراء');
@@ -1229,7 +1229,7 @@ class _ReservationsPageState extends State<ReservationsPage> {
         Text('الكمية: ${(reservation['kg'] as num).toStringAsFixed(3)} كجم'),
         Text('الإجمالي: ${money(reservation['total'] as num)}'),
         const SizedBox(height:12),
-        DropdownButtonFormField<int>(value:selectedBatch,isExpanded:true,decoration:const InputDecoration(labelText:'اختر دفعة البيع'),items:available.map((b)=>DropdownMenuItem<int>(value:b['id'] as int,child:Text('دفعة #${b['id']} — متبقي ${(b['remaining_kg'] as num).toStringAsFixed(3)} كجم',overflow:TextOverflow.ellipsis))).toList(),onChanged:(v)=>setDialog(()=>selectedBatch=v)),
+        DropdownButtonFormField<int>(isExpanded: true,value:selectedBatch,isExpanded:true,decoration:const InputDecoration(labelText:'اختر دفعة البيع'),items:available.map((b)=>DropdownMenuItem<int>(value:b['id'] as int,child:Text('دفعة #${b['id']} — متبقي ${(b['remaining_kg'] as num).toStringAsFixed(3)} كجم',overflow:TextOverflow.ellipsis))).toList(),onChanged:(v)=>setDialog(()=>selectedBatch=v)),
         const SizedBox(height:8),
         const Text('سيُسجل العربون كمدفوع، والباقي كدين في حساب العميل.')
       ]),
