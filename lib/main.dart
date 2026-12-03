@@ -424,6 +424,10 @@ class DB {
   }
   Future<List<Map<String,Object?>>> customers() async => (await database).query('customers', orderBy: 'name');
   Future<List<Map<String,Object?>>> sales() async => (await database).query('sales', orderBy: 'created DESC');
+  Future<List<Map<String,Object?>>> overdueCreditInvoices() async {
+    final db=await database;
+    return db.rawQuery("SELECT s.id,s.invoice,s.total,s.paid,s.created,c.name AS customer_name,(s.total-s.paid) AS due FROM sales s INNER JOIN customers c ON c.id=s.customer_id WHERE s.kind='آجل' AND s.total>s.paid ORDER BY s.created DESC,s.id DESC");
+  }
   Future<int> updateCustomer(int id,String name,String phone,String note) async {
     if(name.trim().isEmpty)throw Exception('اسم العميل مطلوب');
     return (await database).update('customers',{'name':name.trim(),'phone':phone.trim(),'note':note.trim()},where:'id=?',whereArgs:[id]);
@@ -1508,6 +1512,7 @@ class _InvoicePageState extends State<InvoicePage>{
     price.dispose();paid.dispose();note.dispose();
   }
   void openInvoice(Map<String,Object?> sale)=>Navigator.push(context,MaterialPageRoute(builder:(_)=>InvoicePreview(sale:sale)));
+  void openCreditInvoiceReport()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const CreditInvoiceReportPage()));
   Future<void> confirmInvoicePaid(Map<String,Object?> sale) async {
     final due=(sale['total'] as num)-(sale['paid'] as num);
     if(due<=0||sale['kind']!='آجل'||sale['customer_id']==null)return;
@@ -1522,6 +1527,8 @@ class _InvoicePageState extends State<InvoicePage>{
   @override Widget build(BuildContext context)=>FutureBuilder<List<Map<String,Object?>>>(
     future:future,builder:(context,s)=>ListView(padding:const EdgeInsets.all(12),children:[
       FilledButton.icon(onPressed:()=>newSale(context).then((_)=>setState(()=>future=DB.instance.sales())),icon:const Icon(Icons.add),label:const Text('بيع جديد')),
+      const SizedBox(height:8),
+      OutlinedButton.icon(onPressed:openCreditInvoiceReport,icon:const Icon(Icons.table_chart_outlined),label:const Text('تقرير الفواتير الآجلة')),
       const SizedBox(height:8),
       if(s.hasError)Text('خطأ: ${s.error}') else if(!s.hasData)const Center(child:CircularProgressIndicator()) else if(s.data!.isEmpty)const Padding(padding:EdgeInsets.all(20),child:Text('لا توجد فواتير')) else ...s.data!.map((v){
         final due=(v['total'] as num)-(v['paid'] as num);
@@ -1557,6 +1564,45 @@ class _InvoicePageState extends State<InvoicePage>{
         ));
       }),
     ]));
+}
+
+
+class CreditInvoiceReportPage extends StatefulWidget {
+  const CreditInvoiceReportPage({super.key});
+  @override State<CreditInvoiceReportPage> createState()=>_CreditInvoiceReportPageState();
+}
+class _CreditInvoiceReportPageState extends State<CreditInvoiceReportPage> {
+  late Future<List<Map<String,Object?>>> future;
+  @override void initState(){super.initState();future=DB.instance.overdueCreditInvoices();}
+  @override Widget build(BuildContext context)=>Scaffold(
+    appBar:AppBar(title:const Text('تقرير الفواتير الآجلة')),
+    body:FutureBuilder<List<Map<String,Object?>>>(
+      future:future,
+      builder:(context,s){
+        if(s.hasError)return Center(child:Text('تعذر تحميل التقرير: ${s.error}'));
+        if(!s.hasData)return const Center(child:CircularProgressIndicator());
+        final rows=s.data!;
+        final total=rows.fold<num>(0,(sum,row)=>sum+(row['due'] as num));
+        if(rows.isEmpty)return const Center(child:Column(mainAxisSize:MainAxisSize.min,children:[Icon(Icons.check_circle_outline,color:Colors.green,size:42),SizedBox(height:10),Text('لا توجد فواتير آجلة بمبالغ مستحقة')]));
+        return ListView(padding:const EdgeInsets.all(12),children:[
+          Card(child:ListTile(leading:const Icon(Icons.account_balance_wallet_outlined,color:gold),title:const Text('إجمالي المبالغ المستحقة',style:TextStyle(fontWeight:FontWeight.bold)),trailing:Text(money(total),style:const TextStyle(color:gold,fontWeight:FontWeight.w800,fontSize:16)))),
+          Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+            Text('الفواتير الآجلة غير المسددة • ${rows.length} فاتورة',style:const TextStyle(fontWeight:FontWeight.bold,fontSize:15)),
+            const SizedBox(height:8),
+            SingleChildScrollView(scrollDirection:Axis.horizontal,child:DataTable(
+              columnSpacing:24,
+              headingRowColor:WidgetStateProperty.all(gold.withValues(alpha:0.18)),
+              columns:const [DataColumn(label:Text('اسم العميل')),DataColumn(label:Text('المبلغ المستحق'),numeric:true)],
+              rows:rows.map((row)=>DataRow(cells:[
+                DataCell(Text((row['customer_name'] as String?)?.trim().isNotEmpty==true?row['customer_name'].toString():'عميل بدون اسم')),
+                DataCell(Text(money(row['due'] as num),style:const TextStyle(fontWeight:FontWeight.bold,color:gold))),
+              ])).toList(),
+            )),
+          ]))),
+        ]);
+      },
+    ),
+  );
 }
 
 class InvoicePreview extends StatefulWidget{const InvoicePreview({super.key,required this.sale});final Map<String,Object?> sale;@override State<InvoicePreview> createState()=>_InvoicePreviewState();}
