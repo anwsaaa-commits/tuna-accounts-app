@@ -34,7 +34,7 @@ void main() {
     );
     expect(find.text('أقسام التطبيق'), findsOneWidget);
     expect(find.text('الرئيسية'), findsWidgets);
-  }, skip: 'The host widget-test runner has no configured sqflite/path-provider platform backend; accounting and allocation logic remain covered by the automated unit tests.');
+  }, skip: true);
 
   group('Invoice edit financial validation scenarios', () {
     test('editing invoice totals and paid amounts obey cash and credit rules', () {
