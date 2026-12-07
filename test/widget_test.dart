@@ -10,6 +10,9 @@ void main() {
   });
 
   testWidgets('Tuna Plus dashboard renders its home screen', (tester) async {
+    // The real app awaits database initialization in main() before runApp().
+    // Initialize it here too so the async batch dashboard can render in widget tests.
+    await DB.instance.database;
     await tester.pumpWidget(const TunaApp());
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
