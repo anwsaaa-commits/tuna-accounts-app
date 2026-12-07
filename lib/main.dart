@@ -854,7 +854,7 @@ class DB {
       }
       final allocatedRevenue=allocationRevenueShare(saleTotal,saleKg,kg);
       soldKg+=kg;revenue+=allocatedRevenue;
-      allocatedSales.add({'invoice':sale['invoice'],'created':sale['created'],'kg':kg,'revenue':allocatedRevenue,'unitPrice':sale['price']});
+      allocatedSales.add({'saleId':saleId,'invoice':sale['invoice'],'created':sale['created'],'kg':kg,'revenue':allocatedRevenue,'paidShare':(sale['paid'] as num)*(kg/saleKg),'unitPrice':sale['price']});
     }
     final remainingKg=(netKg-soldKg).clamp(0.0,netKg);
     final costOfSold=soldKg*unitCost;
@@ -1053,6 +1053,7 @@ class _BatchDashboardPageState extends State<BatchDashboardPage> {
     if(s.hasError)return Center(child:Text('تعذر تحميل حساب الدفعة: ${s.error}'));
     if(!s.hasData)return const Center(child:CircularProgressIndicator());
     final d=s.data!,name=batchName(widget.batch),remaining=d['remainingKg'] as num,sold=d['soldKg'] as num;
+    final paid=(d['allocations'] as List).fold<num>(0,(sum,row)=>sum+(row['paidShare'] as num));
     final reliable=d['profitReliable']==true;
     return ListView(padding:const EdgeInsets.fromLTRB(16,12,16,24),children:[
       Container(padding:const EdgeInsets.all(18),decoration:BoxDecoration(gradient:const LinearGradient(begin:Alignment.topRight,end:Alignment.bottomLeft,colors:[Color(0xFF18334D),Color(0xFF245C7C)]),borderRadius:BorderRadius.circular(22)),child:Row(children:[
@@ -1065,6 +1066,8 @@ class _BatchDashboardPageState extends State<BatchDashboardPage> {
       Padding(padding:const EdgeInsets.fromLTRB(2,20,2,10),child:Text('ملخص حساب الدفعة',style:Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.w800))),
       GridView.count(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),crossAxisCount:2,mainAxisSpacing:10,crossAxisSpacing:10,childAspectRatio:1.12,children:[
         metric('إجمالي المبيعات',money(d['revenue'] as num),Icons.point_of_sale,const Color(0xFF2875A8)),
+        metric('المبالغ المحصلة',money(paid),Icons.payments_outlined,const Color(0xFF28A6A0)),
+        metric('الرصيد المستحق',money((d['revenue'] as num)-paid),Icons.account_balance_wallet_outlined,const Color(0xFFE39A38)),
         metric('الوزن المباع','${sold.toStringAsFixed(3)} كجم',Icons.scale_outlined,const Color(0xFF607D8B)),
         metric('المخزون المتبقي','${remaining.toStringAsFixed(3)} كجم',Icons.inventory_2_outlined,const Color(0xFF28A6A0)),
         metric('تكلفة الدفعة',money(d['capital'] as num),Icons.account_balance_wallet_outlined,const Color(0xFFE39A38)),
@@ -1603,12 +1606,12 @@ class _InvoicePageState extends State<InvoicePage>{
       content:Text('تأكيد استلام مبلغ ${money(due)} ريال يمني للفاتورة ${sale['invoice']} وتسديدها بالكامل؟'),
       actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('إلغاء')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('تأكيد الدفع'))]));
     if(ok!=true)return;
-    try{await DB.instance.markInvoicePaid(sale['id'] as int);if(mounted)setState(()=>future=DB.instance.sales());if(mounted)showMessage(context,'تم تسجيل سداد الفاتورة وإضافته للمبالغ المحصلة');}
+    try{await DB.instance.markInvoicePaid(sale['id'] as int);if(mounted)setState(()=>future=loadSales());if(mounted)showMessage(context,'تم تسجيل سداد الفاتورة وإضافته للمبالغ المحصلة');}
     catch(e){if(mounted)showMessage(context,e.toString().replaceFirst('Exception: ',''));}
   }
   @override Widget build(BuildContext context)=>FutureBuilder<List<Map<String,Object?>>>(
     future:future,builder:(context,s)=>ListView(padding:const EdgeInsets.all(12),children:[
-      FilledButton.icon(onPressed:()=>newSale(context).then((_)=>setState(()=>future=DB.instance.sales())),icon:const Icon(Icons.add),label:const Text('بيع جديد')),
+      FilledButton.icon(onPressed:()=>newSale(context,initialBatchId:widget.batchId,onlySelectedBatch:widget.batchId!=null).then((_)=>setState(()=>future=loadSales())),icon:const Icon(Icons.add),label:Text(widget.batchId==null?'بيع جديد':'بيع جديد من هذه الدفعة')),
       const SizedBox(height:8),
       OutlinedButton.icon(onPressed:openCreditInvoiceReport,icon:const Icon(Icons.table_chart_outlined),label:const Text('تقرير الفواتير الآجلة')),
       const SizedBox(height:8),
