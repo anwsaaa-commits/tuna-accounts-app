@@ -424,6 +424,7 @@ class DB {
   }
   Future<List<Map<String,Object?>>> customers() async => (await database).query('customers', orderBy: 'name');
   Future<List<Map<String,Object?>>> sales() async => (await database).query('sales', orderBy: 'created DESC');
+  Future<List<Map<String,Object?>>> salesForBatch(int batchId) async { final db=await database; return db.rawQuery('SELECT s.*,a.kg AS batch_kg FROM sales s INNER JOIN sale_batch_allocations a ON a.sale_id=s.id WHERE a.batch_id=? ORDER BY s.created DESC,s.id DESC',[batchId]); }
   Future<List<Map<String,Object?>>> overdueCreditInvoices() async {
     final db=await database;
     return db.rawQuery("SELECT s.id,s.invoice,s.total,s.paid,s.created,c.name AS customer_name,(s.total-s.paid) AS due FROM sales s INNER JOIN customers c ON c.id=s.customer_id WHERE s.kind='آجل' AND s.total>s.paid ORDER BY s.created DESC,s.id DESC");
@@ -968,7 +969,7 @@ class _AppShellState extends State<AppShell> {
   @override
   Widget build(BuildContext context) {
     final pages = [
-      Dashboard(key:ValueKey(revision),onTab:(v)=>setState(()=>selected=v)),
+      BatchSwipeHome(key:ValueKey('batch-home-$revision'),onTab:(v)=>setState(()=>selected=v)),
       InvoicePage(key:ValueKey('invoice$revision')),
       CustomersPage(key:ValueKey('customers$revision')),
       ReportsPage(key:ValueKey('reports$revision')),
@@ -996,6 +997,87 @@ class _AppShellState extends State<AppShell> {
       ),
     );
   }
+}
+
+class BatchSwipeHome extends StatefulWidget {
+  const BatchSwipeHome({super.key,required this.onTab});
+  final ValueChanged<int> onTab;
+  @override State<BatchSwipeHome> createState()=>_BatchSwipeHomeState();
+}
+class _BatchSwipeHomeState extends State<BatchSwipeHome> {
+  late Future<List<Map<String,Object?>>> batches;
+  final PageController controller=PageController();
+  int page=0;
+  @override void initState(){super.initState();batches=DB.instance.batchStocks();}
+  @override void dispose(){controller.dispose();super.dispose();}
+  @override Widget build(BuildContext context)=>FutureBuilder<List<Map<String,Object?>>>(
+    future:batches,builder:(context,s){
+      if(s.hasError)return Center(child:Text('تعذر تحميل الدفعات: ${s.error}'));
+      if(!s.hasData)return const Center(child:CircularProgressIndicator());
+      final rows=s.data!;
+      return Column(children:[
+        Expanded(child:PageView(controller:controller,onPageChanged:(v)=>setState(()=>page=v),children:[
+          Dashboard(onTab:widget.onTab),
+          ...rows.map((batch)=>BatchDashboardPage(batch:batch)),
+        ])),
+        if(rows.isNotEmpty)Padding(padding:const EdgeInsets.fromLTRB(12,2,12,6),child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[
+          Icon(Icons.swipe,color:Theme.of(context).colorScheme.onSurfaceVariant,size:17),const SizedBox(width:7),
+          Text(page==0?'اسحب يميناً ويساراً للتنقل بين الدفعات':'${batchName(rows[page-1])} • ${page} من ${rows.length}',style:TextStyle(fontSize:12,color:Theme.of(context).colorScheme.onSurfaceVariant,fontWeight:FontWeight.w700)),
+          const SizedBox(width:8),
+          IconButton(visualDensity:VisualDensity.compact,onPressed:page>0?()=>controller.previousPage(duration:const Duration(milliseconds:250),curve:Curves.easeOut):null,icon:const Icon(Icons.chevron_right)),
+          IconButton(visualDensity:VisualDensity.compact,onPressed:page<rows.length?()=>controller.nextPage(duration:const Duration(milliseconds:250),curve:Curves.easeOut):null,icon:const Icon(Icons.chevron_left)),
+        ])),
+      ]);
+    });
+}
+String batchName(Map<String,Object?> b)=>((b['name'] as String?)?.trim().isNotEmpty==true)?b['name'].toString():'الدفعة رقم ${b['id']}';
+
+class BatchDashboardPage extends StatefulWidget {
+  const BatchDashboardPage({super.key,required this.batch});
+  final Map<String,Object?> batch;
+  @override State<BatchDashboardPage> createState()=>_BatchDashboardPageState();
+}
+class _BatchDashboardPageState extends State<BatchDashboardPage> {
+  late Future<Map<String,Object?>> data;
+  @override void initState(){super.initState();data=DB.instance.privateBatchStatement(widget.batch['id'] as int);}
+  Widget metric(String label,String value,IconData icon,Color color)=>Container(
+    decoration:BoxDecoration(color:Theme.of(context).cardTheme.color,borderRadius:BorderRadius.circular(18),border:Border.all(color:Theme.of(context).brightness==Brightness.dark?const Color(0xFF26394B):const Color(0xFFE5ECF2))),
+    padding:const EdgeInsets.all(13),
+    child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisAlignment:MainAxisAlignment.center,children:[
+      Container(width:36,height:36,decoration:BoxDecoration(color:color.withValues(alpha:.12),borderRadius:BorderRadius.circular(11)),child:Icon(icon,color:color)),
+      const SizedBox(height:10),Text(label,style:TextStyle(fontSize:12,color:Theme.of(context).colorScheme.onSurfaceVariant,fontWeight:FontWeight.w600),maxLines:2),
+      const SizedBox(height:6),Text(value,style:TextStyle(fontSize:17,color:color,fontWeight:FontWeight.w900),maxLines:1,overflow:TextOverflow.ellipsis),
+    ]),
+  );
+  @override Widget build(BuildContext context)=>FutureBuilder<Map<String,Object?>>(future:data,builder:(context,s){
+    if(s.hasError)return Center(child:Text('تعذر تحميل حساب الدفعة: ${s.error}'));
+    if(!s.hasData)return const Center(child:CircularProgressIndicator());
+    final d=s.data!,name=batchName(widget.batch),remaining=d['remainingKg'] as num,sold=d['soldKg'] as num;
+    final reliable=d['profitReliable']==true;
+    return ListView(padding:const EdgeInsets.fromLTRB(16,12,16,24),children:[
+      Container(padding:const EdgeInsets.all(18),decoration:BoxDecoration(gradient:const LinearGradient(begin:Alignment.topRight,end:Alignment.bottomLeft,colors:[Color(0xFF18334D),Color(0xFF245C7C)]),borderRadius:BorderRadius.circular(22)),child:Row(children:[
+        const Icon(Icons.inventory_2_outlined,color:gold,size:36),const SizedBox(width:12),
+        Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Text(name,style:const TextStyle(color:Colors.white,fontSize:21,fontWeight:FontWeight.w900)),
+          const SizedBox(height:4),Text('حساب مستقل لهذه الدفعة فقط',style:TextStyle(color:Colors.white.withValues(alpha:.78),fontSize:12)),
+        ])),
+      ])),
+      Padding(padding:const EdgeInsets.fromLTRB(2,20,2,10),child:Text('ملخص حساب الدفعة',style:Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.w800))),
+      GridView.count(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),crossAxisCount:2,mainAxisSpacing:10,crossAxisSpacing:10,childAspectRatio:1.12,children:[
+        metric('إجمالي المبيعات',money(d['revenue'] as num),Icons.point_of_sale,const Color(0xFF2875A8)),
+        metric('الوزن المباع','${sold.toStringAsFixed(3)} كجم',Icons.scale_outlined,const Color(0xFF607D8B)),
+        metric('المخزون المتبقي','${remaining.toStringAsFixed(3)} كجم',Icons.inventory_2_outlined,const Color(0xFF28A6A0)),
+        metric('تكلفة الدفعة',money(d['capital'] as num),Icons.account_balance_wallet_outlined,const Color(0xFFE39A38)),
+        metric('مصروفات الدفعة',money(d['expenseTotal'] as num),Icons.receipt_long,const Color(0xFF9B79C7)),
+        metric('الربح المحقق',reliable?money(d['profit'] as num):'غير موثوق',Icons.trending_up,const Color(0xFF29936B)),
+      ]),
+      if(!reliable)Card(color:Colors.orange.withValues(alpha:.12),child:const Padding(padding:EdgeInsets.all(12),child:Text('تنبيه محاسبي: تعذر اعتماد ربح هذه الدفعة بسبب بيانات أو توزيع مخزون يحتاج إلى مراجعة.',style:TextStyle(color:Colors.orange,fontWeight:FontWeight.bold)))),
+      const SizedBox(height:14),
+      FilledButton.icon(onPressed:remaining<=0.0001?null:()=>newSale(context,initialBatchId:widget.batch['id'] as int,onlySelectedBatch:true).then((_){if(mounted)setState(()=>data=DB.instance.privateBatchStatement(widget.batch['id'] as int));}),icon:const Icon(Icons.add_shopping_cart),label:Text(remaining<=0.0001?'اكتمل مخزون هذه الدفعة':'بيع جديد من هذه الدفعة')),
+      const SizedBox(height:8),
+      OutlinedButton.icon(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>InvoicePage(batchId:widget.batch['id'] as int))),icon:const Icon(Icons.receipt_long),label:const Text('فواتير هذه الدفعة فقط')),
+    ]);
+  });
 }
 
 class Dashboard extends StatefulWidget {
@@ -1182,14 +1264,14 @@ Future<void> newCustomer(BuildContext context) async {
   ])),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('إلغاء')),FilledButton(onPressed:()async{try{await DB.instance.addCustomer(name.text,phone.text,note.text);if(ctx.mounted)Navigator.pop(ctx);}catch(e){showMessage(ctx,e.toString());}},child:const Text('حفظ'))])));
 }
 
-Future<void> newSale(BuildContext context) async {
+Future<void> newSale(BuildContext context,{int? initialBatchId,bool onlySelectedBatch=false}) async {
   final clients=await DB.instance.customers();
   final batches=await DB.instance.batchStocks();
   if(!context.mounted)return;
-  final availableBatches=batches.where((b)=>(b['remaining_kg'] as num)>0.0001).toList();
+  final availableBatches=batches.where((b)=>(b['remaining_kg'] as num)>0.0001 && (!onlySelectedBatch || b['id']==initialBatchId)).toList();
   if(availableBatches.isEmpty){showMessage(context,'لا يوجد مخزون متاح في أي دفعة. سجّل عملية شراء أولاً.');return;}
   int? customerId;
-  int? batchId=availableBatches.first['id'] as int;
+  int? batchId=initialBatchId!=null && availableBatches.any((b)=>b['id']==initialBatchId) ? initialBatchId : availableBatches.first['id'] as int;
   final kgCtrl=TextEditingController(),priceCtrl=TextEditingController(text:await DB.instance.setting('price','6500')),paidCtrl=TextEditingController(),noteCtrl=TextEditingController();
   String type='نقدي';
   await showDialog<void>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialog)=>AlertDialog(title:const Text('بيع تونة'),content:SizedBox(width:double.maxFinite,child:SingleChildScrollView(child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,mainAxisSize:MainAxisSize.min,children:[
@@ -1482,9 +1564,9 @@ class _ReservationsPageState extends State<ReservationsPage> {
     ]);
   }));
 }
-class InvoicePage extends StatefulWidget{const InvoicePage({super.key});@override State<InvoicePage> createState()=>_InvoicePageState();}
+class InvoicePage extends StatefulWidget{const InvoicePage({super.key,this.batchId});final int? batchId;@override State<InvoicePage> createState()=>_InvoicePageState();}
 class _InvoicePageState extends State<InvoicePage>{
-  late Future<List<Map<String,Object?>>> future;@override void initState(){super.initState();future=DB.instance.sales();}
+  late Future<List<Map<String,Object?>>> future;Future<List<Map<String,Object?>>> loadSales()=>widget.batchId==null?DB.instance.sales():DB.instance.salesForBatch(widget.batchId!);@override void initState(){super.initState();future=loadSales();}
   Future<void> editInvoice(Map<String,Object?> sale) async {
     final price=TextEditingController(text:(sale['price'] as num).toString());
     final paid=TextEditingController(text:(sale['paid'] as num).toString());
@@ -1506,7 +1588,7 @@ class _InvoicePageState extends State<InvoicePage>{
       try{
         final newPrice=int.parse(price.text.trim()),newPaid=int.parse(paid.text.trim());
         await DB.instance.updateSaleFinancialDetails(sale['id'] as int,newPrice,newPaid,note.text);
-        if(mounted){showMessage(context,'تم تحديث الفاتورة بأمان');setState(()=>future=DB.instance.sales());}
+        if(mounted){showMessage(context,'تم تحديث الفاتورة بأمان');setState(()=>future=loadSales());}
       }catch(e){if(mounted)showMessage(context,e.toString().replaceFirst('Exception: ',''));}
     }
     price.dispose();paid.dispose();note.dispose();
