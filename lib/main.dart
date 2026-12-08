@@ -1287,6 +1287,7 @@ Future<void> newSale(BuildContext context,{int? initialBatchId,bool onlySelected
   Future<void> chooseSaleContact(BuildContext dialogContext,StateSetter setDialog) async {
     if(choosingContact)return;
     choosingContact=true;
+    setDialog((){});
     try{
       final permission=await permissions.Permission.contacts.status;
       final granted=permission.isGranted?true:await FlutterContacts.requestPermission(readonly:true);
@@ -1400,11 +1401,11 @@ Future<void> newSale(BuildContext context,{int? initialBatchId,bool onlySelected
           icon:const Icon(Icons.save_outlined),
           onPressed:()async{try{
             if(batchId==null)throw Exception('اختر دفعة شراء');
+            final weight=double.parse(kgCtrl.text.trim()),price=int.parse(priceCtrl.text.trim()),total=(weight*price).round();
+            final paid=paidCtrl.text.trim().isEmpty?(type=='نقدي'?total:0):int.parse(paidCtrl.text.trim());
             if(contactNameCtrl.text.trim().isNotEmpty&&customerId==null){
               customerId=await DB.instance.addCustomer(contactNameCtrl.text,contactPhoneCtrl.text,'');
             }
-            final weight=double.parse(kgCtrl.text.trim()),price=int.parse(priceCtrl.text.trim()),total=(weight*price).round();
-            final paid=paidCtrl.text.trim().isEmpty?(type=='نقدي'?total:0):int.parse(paidCtrl.text.trim());
             await DB.instance.addSale(customerId,batchId!,weight,price,paid,type,noteCtrl.text);
             await DB.instance.setSetting('price',price.toString());
             if(ctx.mounted)Navigator.pop(ctx);
@@ -1737,8 +1738,8 @@ class _InvoicePageState extends State<InvoicePage>{
     future:future,builder:(context,s)=>ListView(padding:const EdgeInsets.all(12),children:[
       FilledButton.icon(onPressed:()=>newSale(context,initialBatchId:widget.batchId,onlySelectedBatch:widget.batchId!=null).then((_)=>setState(()=>future=loadSales())),icon:const Icon(Icons.add),label:Text(widget.batchId==null?'بيع جديد':'بيع جديد من هذه الدفعة')),
       const SizedBox(height:8),
-      OutlinedButton.icon(onPressed:openCreditInvoiceReport,icon:const Icon(Icons.table_chart_outlined),label:const Text('تقرير الفواتير الآجلة')),
-      const SizedBox(height:8),
+      if(widget.batchId!=null)OutlinedButton.icon(onPressed:openCreditInvoiceReport,icon:const Icon(Icons.table_chart_outlined),label:const Text('تقرير الفواتير الآجلة لهذه الدفعة')),
+      if(widget.batchId!=null)const SizedBox(height:8),
       if(s.hasError)Text('خطأ: ${s.error}') else if(!s.hasData)const Center(child:CircularProgressIndicator()) else if(s.data!.isEmpty)const Padding(padding:EdgeInsets.all(20),child:Text('لا توجد فواتير')) else ...s.data!.map((v){
         final due=(v['total'] as num)-(v['paid'] as num);
         final isPaid=due<=0;
