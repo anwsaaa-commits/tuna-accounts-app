@@ -1288,70 +1288,142 @@ Future<void> newSale(BuildContext context,{int? initialBatchId,bool onlySelected
     if(choosingContact)return;
     choosingContact=true;
     setDialog((){});
+    bool loadingDialogOpen=false;
     try{
-      final permission=await permissions.Permission.contacts.status;
-      final granted=permission.isGranted?true:await FlutterContacts.requestPermission(readonly:true);
+      // Ask the same contacts plugin that reads the address book for permission.
+      final permissionStatus=await permissions.Permission.contacts.status;
+      final granted=permissionStatus.isGranted
+          ? true
+          : await FlutterContacts.requestPermission(readonly:true);
       if(!granted){
         if(dialogContext.mounted){
-          if(permission.isPermanentlyDenied){
+          if(permissionStatus.isPermanentlyDenied){
             await showDialog<void>(context:dialogContext,builder:(pc)=>AlertDialog(
               title:const Text('إذن جهات الاتصال مطلوب'),
-              content:const Text('اسمح للتطبيق بالوصول إلى جهات الاتصال حتى تتمكن من اختيار العميل.'),
-              actions:[TextButton(onPressed:()=>Navigator.pop(pc),child:const Text('لاحقاً')),FilledButton(onPressed:()async{Navigator.pop(pc);await permissions.openAppSettings();},child:const Text('فتح الإعدادات'))],
+              content:const Text('اسمح لتونة بلس بالوصول إلى جهات الاتصال من إعدادات التطبيق، ثم أعد المحاولة.'),
+              actions:[
+                TextButton(onPressed:()=>Navigator.pop(pc),child:const Text('لاحقاً')),
+                FilledButton(onPressed:()async{Navigator.pop(pc);await permissions.openAppSettings();},child:const Text('فتح الإعدادات')),
+              ],
             ));
-          }else{showMessage(dialogContext,'لم يتم منح إذن جهات الاتصال.');}
+          }else{
+            showMessage(dialogContext,'لم يتم منح إذن جهات الاتصال. يمكنك المحاولة مرة أخرى.');
+          }
         }
         return;
       }
-      var contacts=_contactCache;
-      if(contacts==null){
-        contacts=await FlutterContacts.getContacts(withProperties:true);
-        contacts.sort((a,b)=>a.displayName.toLowerCase().compareTo(b.displayName.toLowerCase()));
-        _contactCache=contacts;
+      if(!dialogContext.mounted)return;
+      loadingDialogOpen=true;
+      showDialog<void>(
+        context:dialogContext,
+        barrierDismissible:false,
+        builder:(_)=>const AlertDialog(
+          content:Row(mainAxisSize:MainAxisSize.min,children:[
+            CircularProgressIndicator(),SizedBox(width:16),
+            Flexible(child:Text('جارٍ تحميل جهات الاتصال...')),
+          ]),
+        ),
+      );
+      final contacts=_contactCache??await FlutterContacts.getContacts(withProperties:true);
+      if(dialogContext.mounted&&loadingDialogOpen){
+        Navigator.of(dialogContext,rootNavigator:true).pop();
+        loadingDialogOpen=false;
       }
       if(!dialogContext.mounted)return;
+      if(_contactCache==null){
+        contacts.sort((x,y)=>x.displayName.toLowerCase().compareTo(y.displayName.toLowerCase()));
+        _contactCache=contacts;
+      }
+      if(contacts.isEmpty){
+        showMessage(dialogContext,'لا توجد جهات اتصال متاحة في الهاتف.');
+        return;
+      }
       final search=TextEditingController();
-      final selected=await showDialog<Contact>(context:dialogContext,builder:(pickContext)=>StatefulBuilder(builder:(pickContext,refresh){
-        final query=search.text.trim().toLowerCase();
-        final filtered=contacts!.where((c)=>c.displayName.toLowerCase().contains(query)||c.phones.any((p)=>p.number.toLowerCase().contains(query))).toList();
-        return AlertDialog(
-          title:const Text('جلب عميل من جهات الاتصال'),
-          content:SizedBox(width:double.maxFinite,height:MediaQuery.of(pickContext).size.height*0.62,child:Column(children:[
-            TextField(controller:search,decoration:const InputDecoration(prefixIcon:Icon(Icons.search),hintText:'ابحث بالاسم أو رقم الهاتف'),onChanged:(_)=>refresh((){})),
-            const SizedBox(height:8),
-            Expanded(child:filtered.isEmpty?const Center(child:Text('لا توجد نتائج')):ListView.builder(itemCount:filtered.length,itemBuilder:(c,i){
-              final person=filtered[i];final phone=person.phones.isEmpty?'لا يوجد رقم هاتف':person.phones.first.number;
-              return ListTile(leading:const CircleAvatar(child:Icon(Icons.person_outline)),title:Text(person.displayName.isEmpty?'بدون اسم':person.displayName),subtitle:Text(phone),onTap:()=>Navigator.pop(pickContext,person));
-            })),
-          ])),
-          actions:[TextButton(onPressed:()=>Navigator.pop(pickContext),child:const Text('إغلاق'))],
-        );
-      }));
+      final selected=await showDialog<Contact>(
+        context:dialogContext,
+        builder:(pickContext)=>StatefulBuilder(builder:(pickContext,refreshPicker){
+          final query=search.text.trim().toLowerCase();
+          final filtered=contacts.where((person){
+            final numbers=person.phones.map((p)=>p.number).join(' ').toLowerCase();
+            return person.displayName.toLowerCase().contains(query)||numbers.contains(query);
+          }).toList();
+          return AlertDialog(
+            title:const Text('جلب عميل من جهات الاتصال'),
+            content:SizedBox(
+              width:double.maxFinite,
+              height:MediaQuery.of(pickContext).size.height*0.62,
+              child:Column(children:[
+                TextField(
+                  controller:search,
+                  decoration:const InputDecoration(prefixIcon:Icon(Icons.search),hintText:'ابحث بالاسم أو رقم الهاتف'),
+                  onChanged:(_)=>refreshPicker((){}),
+                ),
+                const SizedBox(height:8),
+                Expanded(child:filtered.isEmpty
+                    ? const Center(child:Text('لا توجد نتائج'))
+                    : ListView.builder(
+                        itemCount:filtered.length,
+                        itemBuilder:(c,i){
+                          final person=filtered[i];
+                          final number=person.phones.isEmpty?'لا يوجد رقم هاتف':person.phones.first.number;
+                          return ListTile(
+                            leading:const CircleAvatar(child:Icon(Icons.person_outline)),
+                            title:Text(person.displayName.isEmpty?'بدون اسم':person.displayName),
+                            subtitle:Text(number),
+                            onTap:()=>Navigator.pop(pickContext,person),
+                          );
+                        },
+                      )),
+              ]),
+            ),
+            actions:[TextButton(onPressed:()=>Navigator.pop(pickContext),child:const Text('إغلاق'))],
+          );
+        }),
+      );
       search.dispose();
       if(selected==null)return;
+      final name=selected.displayName.trim();
       String phone=selected.phones.isEmpty?'':selected.phones.first.number;
       if(selected.phones.length>1&&dialogContext.mounted){
-        final chosen=await showDialog<String>(context:dialogContext,builder:(pc)=>AlertDialog(
-          title:const Text('اختر رقم الهاتف'),
-          content:SizedBox(height:MediaQuery.of(pc).size.height*0.42,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:selected.phones.map((p)=>ListTile(title:Text(p.number),subtitle:Text(p.label.name),onTap:()=>Navigator.pop(pc,p.number))).toList()))),
-          actions:[TextButton(onPressed:()=>Navigator.pop(pc),child:const Text('إلغاء'))],
-        ));
+        final chosen=await showDialog<String>(
+          context:dialogContext,
+          builder:(pc)=>AlertDialog(
+            title:const Text('اختر رقم الهاتف'),
+            content:SizedBox(
+              height:MediaQuery.of(pc).size.height*0.42,
+              child:SingleChildScrollView(child:Column(
+                mainAxisSize:MainAxisSize.min,
+                children:selected.phones.map((p)=>ListTile(
+                  title:Text(p.number),subtitle:Text(p.label.name),
+                  onTap:()=>Navigator.pop(pc,p.number),
+                )).toList(),
+              )),
+            ),
+            actions:[TextButton(onPressed:()=>Navigator.pop(pc),child:const Text('إلغاء'))],
+          ),
+        );
         if(chosen==null)return;
         phone=chosen;
       }
-      final name=selected.displayName.trim();
       final digits=phone.replaceAll(RegExp(r'[^0-9]'),'');
-      final matched=clients.where((c){
-        final saved=(c['phone']?.toString()??'').replaceAll(RegExp(r'[^0-9]'),'');
-        return (digits.isNotEmpty&&saved.isNotEmpty&&saved==digits) ||
-          (name.isNotEmpty&&(c['name']?.toString().trim().toLowerCase()==name.toLowerCase()));
+      final matched=clients.where((client){
+        final saved=(client['phone']?.toString()??'').replaceAll(RegExp(r'[^0-9]'),'');
+        final samePhone=digits.isNotEmpty&&saved.isNotEmpty&&saved==digits;
+        final sameName=name.isNotEmpty&&(client['name']?.toString().trim().toLowerCase()==name.toLowerCase());
+        return samePhone||sameName;
       }).toList();
-      setDialog((){
-        contactNameCtrl.text=name;
-        contactPhoneCtrl.text=phone;
-        customerId=matched.isEmpty?null:matched.first['id'] as int;
-      });
+      if(dialogContext.mounted){
+        setDialog((){
+          contactNameCtrl.text=name;
+          contactPhoneCtrl.text=phone;
+          customerId=matched.isEmpty?null:matched.first['id'] as int;
+        });
+      }
     }catch(e){
+      if(dialogContext.mounted&&loadingDialogOpen){
+        Navigator.of(dialogContext,rootNavigator:true).pop();
+        loadingDialogOpen=false;
+      }
       if(dialogContext.mounted)showMessage(dialogContext,'تعذر فتح جهات الاتصال: $e');
     }finally{
       choosingContact=false;
@@ -1369,21 +1441,45 @@ Future<void> newSale(BuildContext context,{int? initialBatchId,bool onlySelected
           onChanged:(v)=>setDialog(()=>batchId=v),
         ),
         if(!onlySelectedBatch)const SizedBox(height:10),
-        TextField(
-          controller:contactNameCtrl,readOnly:true,
-          decoration:InputDecoration(
-            labelText:'جهة الاتصال',
-            hintText:'اختر العميل من جهات الاتصال',
-            prefixIcon:const Icon(Icons.person_outline),
-            suffixIcon:IconButton(
-              tooltip:'جلب عميل من جهات الاتصال',
-              onPressed:choosingContact?null:()=>chooseSaleContact(ctx,setDialog),
-              icon:choosingContact?const SizedBox(width:18,height:18,child:CircularProgressIndicator(strokeWidth:2)):const Icon(Icons.contacts,color:gold),
+        SizedBox(
+          width:double.infinity,
+          child:OutlinedButton.icon(
+            onPressed:choosingContact?null:()=>chooseSaleContact(ctx,setDialog),
+            icon:choosingContact
+                ? const SizedBox(width:18,height:18,child:CircularProgressIndicator(strokeWidth:2))
+                : const Icon(Icons.contacts_outlined),
+            label:Text(choosingContact?'جارٍ تحميل جهات الاتصال...':'اختيار عميل من جهات الاتصال'),
+            style:OutlinedButton.styleFrom(
+              padding:const EdgeInsets.symmetric(horizontal:14,vertical:13),
+              alignment:Alignment.center,
             ),
           ),
-          onTap:choosingContact?null:()=>chooseSaleContact(ctx,setDialog),
         ),
-        if(contactPhoneCtrl.text.isNotEmpty)Padding(padding:const EdgeInsets.only(top:5,right:12),child:Align(alignment:Alignment.centerRight,child:Text(contactPhoneCtrl.text,style:TextStyle(fontSize:12,color:Theme.of(ctx).colorScheme.onSurfaceVariant)))),
+        const SizedBox(height:8),
+        TextField(
+          controller:contactNameCtrl,
+          readOnly:true,
+          decoration:InputDecoration(
+            labelText:'اسم العميل',
+            hintText:'سيظهر اسم العميل المختار هنا',
+            prefixIcon:const Icon(Icons.person_outline),
+            suffixIcon:contactNameCtrl.text.isEmpty?null:IconButton(
+              tooltip:'مسح العميل',
+              onPressed:()=>setDialog((){
+                contactNameCtrl.clear();contactPhoneCtrl.clear();customerId=null;
+              }),
+              icon:const Icon(Icons.close),
+            ),
+          ),
+        ),
+        if(contactPhoneCtrl.text.isNotEmpty)
+          Padding(
+            padding:const EdgeInsets.only(top:5,right:12),
+            child:Align(
+              alignment:Alignment.centerRight,
+              child:Text(contactPhoneCtrl.text,style:TextStyle(fontSize:12,color:Theme.of(ctx).colorScheme.onSurfaceVariant)),
+            ),
+          ),
         const SizedBox(height:10),
         TextField(controller:kgCtrl,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'الوزن بالكيلو',prefixIcon:Icon(Icons.scale_outlined))),
         const SizedBox(height:9),
