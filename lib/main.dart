@@ -425,9 +425,14 @@ class DB {
   Future<List<Map<String,Object?>>> customers() async => (await database).query('customers', orderBy: 'name');
   Future<List<Map<String,Object?>>> sales() async => (await database).query('sales', orderBy: 'created DESC');
   Future<List<Map<String,Object?>>> salesForBatch(int batchId) async { final db=await database; return db.rawQuery('SELECT s.*,a.kg AS batch_kg FROM sales s INNER JOIN sale_batch_allocations a ON a.sale_id=s.id WHERE a.batch_id=? ORDER BY s.created DESC,s.id DESC',[batchId]); }
-  Future<List<Map<String,Object?>>> overdueCreditInvoices() async {
+  Future<List<Map<String,Object?>>> overdueCreditInvoices({int? batchId}) async {
     final db=await database;
-    return db.rawQuery("SELECT s.id,s.invoice,s.total,s.paid,s.created,c.name AS customer_name,(s.total-s.paid) AS due FROM sales s INNER JOIN customers c ON c.id=s.customer_id WHERE s.kind='آجل' AND s.total>s.paid ORDER BY s.created DESC,s.id DESC");
+    if(batchId==null){
+      return db.rawQuery("SELECT s.id,s.invoice,s.total,s.paid,s.created,c.name AS customer_name,(s.total-s.paid) AS due FROM sales s INNER JOIN customers c ON c.id=s.customer_id WHERE s.kind='آجل' AND s.total>s.paid ORDER BY s.created DESC,s.id DESC");
+    }
+    // Attribute each unpaid invoice balance only to its selected batch. Legacy invoices
+    // split across batches are apportioned by their allocated weight to avoid duplicate debt.
+    return db.rawQuery("SELECT s.id,s.invoice,s.total,s.paid,s.created,s.kg,a.kg AS batch_kg,c.name AS customer_name,CASE WHEN a.kg>=s.kg THEN (s.total-s.paid) ELSE CAST(ROUND((s.total-s.paid)*a.kg/s.kg) AS INTEGER) END AS due FROM sales s INNER JOIN customers c ON c.id=s.customer_id INNER JOIN sale_batch_allocations a ON a.sale_id=s.id WHERE s.kind='آجل' AND s.total>s.paid AND a.batch_id=? ORDER BY s.created DESC,s.id DESC",[batchId]);
   }
   Future<int> updateCustomer(int id,String name,String phone,String note) async {
     if(name.trim().isEmpty)throw Exception('اسم العميل مطلوب');
@@ -1275,25 +1280,144 @@ Future<void> newSale(BuildContext context,{int? initialBatchId,bool onlySelected
   if(availableBatches.isEmpty){showMessage(context,'لا يوجد مخزون متاح في أي دفعة. سجّل عملية شراء أولاً.');return;}
   int? customerId;
   int? batchId=initialBatchId!=null && availableBatches.any((b)=>b['id']==initialBatchId) ? initialBatchId : availableBatches.first['id'] as int;
+  final contactNameCtrl=TextEditingController(),contactPhoneCtrl=TextEditingController();
   final kgCtrl=TextEditingController(),priceCtrl=TextEditingController(text:await DB.instance.setting('price','6500')),paidCtrl=TextEditingController(),noteCtrl=TextEditingController();
   String type='نقدي';
-  await showDialog<void>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialog)=>AlertDialog(title:const Text('بيع تونة'),content:SizedBox(width:double.maxFinite,child:SingleChildScrollView(child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,mainAxisSize:MainAxisSize.min,children:[
-    DropdownButtonFormField<int>(isExpanded: true,initialValue:batchId,decoration:const InputDecoration(labelText:'دفعة الشراء — البيع منها فقط'),items:availableBatches.map((b)=>DropdownMenuItem<int>(value:b['id'] as int,child:Text('شراء رقم ${b['id']} • المتبقي ${(b['remaining_kg'] as num).toStringAsFixed(3)} كجم',maxLines:1,overflow:TextOverflow.ellipsis,textAlign:TextAlign.right))).toList(),onChanged:(v)=>setDialog(()=>batchId=v)),
-    DropdownButtonFormField<int>(isExpanded: true,initialValue:customerId,decoration:const InputDecoration(labelText:'العميل (اختياري — اتركه فارغًا للبيع النقدي)'),items:[const DropdownMenuItem<int>(value:null,child:Text('بيع نقدي بدون تسجيل عميل')), ...clients.map((c)=>DropdownMenuItem<int>(value:c['id'] as int,child:Text(c['name'] as String,maxLines:1,overflow:TextOverflow.ellipsis, textAlign:TextAlign.right)))],onChanged:(v)=>setDialog(()=>customerId=v)),
-    TextField(controller:kgCtrl,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'الوزن بالكيلو')),
-    TextField(controller:priceCtrl,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'سعر الكيلو')),
-    TextField(controller:paidCtrl,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'المدفوع')),
-    DropdownButtonFormField<String>(isExpanded: true,initialValue:type,decoration:const InputDecoration(labelText:'نوع البيع'),items:['نقدي','آجل'].map((x)=>DropdownMenuItem<String>(value:x,child:Text(x))).toList(),onChanged:(v)=>setDialog(()=>type=v??'نقدي')),
-    TextField(controller:noteCtrl,decoration:const InputDecoration(labelText:'ملاحظات')),
-  ]))),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('إلغاء')),FilledButton(onPressed:()async{try{
-    if(batchId==null)throw Exception('اختر دفعة شراء');
-    final weight=double.parse(kgCtrl.text),price=int.parse(priceCtrl.text),total=(weight*price).round();
-    final paid=paidCtrl.text.trim().isEmpty?(type=='نقدي'?total:0):int.parse(paidCtrl.text);
-    await DB.instance.addSale(customerId,batchId!,weight,price,paid,type,noteCtrl.text);await DB.instance.setSetting('price',price.toString());
-    if(ctx.mounted)Navigator.pop(ctx);if(context.mounted)showMessage(context,'تم حفظ البيع وربطه بالدفعة المحددة');
-  }catch(e){showMessage(ctx,e.toString().replaceFirst('Exception: ',''));}},child:const Text('حفظ البيع'))])));
+  bool choosingContact=false;
+  Future<void> chooseSaleContact(BuildContext dialogContext,StateSetter setDialog) async {
+    if(choosingContact)return;
+    choosingContact=true;
+    try{
+      final permission=await permissions.Permission.contacts.status;
+      final granted=permission.isGranted?true:await FlutterContacts.requestPermission(readonly:true);
+      if(!granted){
+        if(dialogContext.mounted){
+          if(permission.isPermanentlyDenied){
+            await showDialog<void>(context:dialogContext,builder:(pc)=>AlertDialog(
+              title:const Text('إذن جهات الاتصال مطلوب'),
+              content:const Text('اسمح للتطبيق بالوصول إلى جهات الاتصال حتى تتمكن من اختيار العميل.'),
+              actions:[TextButton(onPressed:()=>Navigator.pop(pc),child:const Text('لاحقاً')),FilledButton(onPressed:()async{Navigator.pop(pc);await permissions.openAppSettings();},child:const Text('فتح الإعدادات'))],
+            ));
+          }else{showMessage(dialogContext,'لم يتم منح إذن جهات الاتصال.');}
+        }
+        return;
+      }
+      var contacts=_contactCache;
+      if(contacts==null){
+        contacts=await FlutterContacts.getContacts(withProperties:true);
+        contacts.sort((a,b)=>a.displayName.toLowerCase().compareTo(b.displayName.toLowerCase()));
+        _contactCache=contacts;
+      }
+      if(!dialogContext.mounted)return;
+      final search=TextEditingController();
+      final selected=await showDialog<Contact>(context:dialogContext,builder:(pickContext)=>StatefulBuilder(builder:(pickContext,refresh){
+        final query=search.text.trim().toLowerCase();
+        final filtered=contacts!.where((c)=>c.displayName.toLowerCase().contains(query)||c.phones.any((p)=>p.number.toLowerCase().contains(query))).toList();
+        return AlertDialog(
+          title:const Text('جلب عميل من جهات الاتصال'),
+          content:SizedBox(width:double.maxFinite,height:MediaQuery.of(pickContext).size.height*0.62,child:Column(children:[
+            TextField(controller:search,decoration:const InputDecoration(prefixIcon:Icon(Icons.search),hintText:'ابحث بالاسم أو رقم الهاتف'),onChanged:(_)=>refresh((){})),
+            const SizedBox(height:8),
+            Expanded(child:filtered.isEmpty?const Center(child:Text('لا توجد نتائج')):ListView.builder(itemCount:filtered.length,itemBuilder:(c,i){
+              final person=filtered[i];final phone=person.phones.isEmpty?'لا يوجد رقم هاتف':person.phones.first.number;
+              return ListTile(leading:const CircleAvatar(child:Icon(Icons.person_outline)),title:Text(person.displayName.isEmpty?'بدون اسم':person.displayName),subtitle:Text(phone),onTap:()=>Navigator.pop(pickContext,person));
+            })),
+          ])),
+          actions:[TextButton(onPressed:()=>Navigator.pop(pickContext),child:const Text('إغلاق'))],
+        );
+      }));
+      search.dispose();
+      if(selected==null)return;
+      String phone=selected.phones.isEmpty?'':selected.phones.first.number;
+      if(selected.phones.length>1&&dialogContext.mounted){
+        final chosen=await showDialog<String>(context:dialogContext,builder:(pc)=>AlertDialog(
+          title:const Text('اختر رقم الهاتف'),
+          content:SizedBox(height:MediaQuery.of(pc).size.height*0.42,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:selected.phones.map((p)=>ListTile(title:Text(p.number),subtitle:Text(p.label.name),onTap:()=>Navigator.pop(pc,p.number))).toList()))),
+          actions:[TextButton(onPressed:()=>Navigator.pop(pc),child:const Text('إلغاء'))],
+        ));
+        if(chosen==null)return;
+        phone=chosen;
+      }
+      final name=selected.displayName.trim();
+      final digits=phone.replaceAll(RegExp(r'[^0-9]'),'');
+      final matched=clients.where((c){
+        final saved=(c['phone']?.toString()??'').replaceAll(RegExp(r'[^0-9]'),'');
+        return (digits.isNotEmpty&&saved.isNotEmpty&&saved==digits) ||
+          (name.isNotEmpty&&(c['name']?.toString().trim().toLowerCase()==name.toLowerCase()));
+      }).toList();
+      setDialog((){
+        contactNameCtrl.text=name;
+        contactPhoneCtrl.text=phone;
+        customerId=matched.isEmpty?null:matched.first['id'] as int;
+      });
+    }catch(e){
+      if(dialogContext.mounted)showMessage(dialogContext,'تعذر فتح جهات الاتصال: $e');
+    }finally{
+      choosingContact=false;
+      if(dialogContext.mounted)setDialog((){});
+    }
+  }
+  try{
+    await showDialog<void>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialog)=>AlertDialog(
+      title:const Text('بيع تونة'),
+      content:SizedBox(width:double.maxFinite,child:SingleChildScrollView(child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,mainAxisSize:MainAxisSize.min,children:[
+        if(!onlySelectedBatch)DropdownButtonFormField<int>(
+          isExpanded:true,initialValue:batchId,
+          decoration:const InputDecoration(labelText:'دفعة البيع',prefixIcon:Icon(Icons.inventory_2_outlined)),
+          items:availableBatches.map((b)=>DropdownMenuItem<int>(value:b['id'] as int,child:Text('${b['name']?.toString().isNotEmpty==true?b['name']:'دفعة ${b['id']}'} • المتبقي ${(b['remaining_kg'] as num).toStringAsFixed(3)} كجم',maxLines:1,overflow:TextOverflow.ellipsis,textAlign:TextAlign.right))).toList(),
+          onChanged:(v)=>setDialog(()=>batchId=v),
+        ),
+        if(!onlySelectedBatch)const SizedBox(height:10),
+        TextField(
+          controller:contactNameCtrl,readOnly:true,
+          decoration:InputDecoration(
+            labelText:'جهة الاتصال',
+            hintText:'اختر العميل من جهات الاتصال',
+            prefixIcon:const Icon(Icons.person_outline),
+            suffixIcon:IconButton(
+              tooltip:'جلب عميل من جهات الاتصال',
+              onPressed:choosingContact?null:()=>chooseSaleContact(ctx,setDialog),
+              icon:choosingContact?const SizedBox(width:18,height:18,child:CircularProgressIndicator(strokeWidth:2)):const Icon(Icons.contacts,color:gold),
+            ),
+          ),
+          onTap:choosingContact?null:()=>chooseSaleContact(ctx,setDialog),
+        ),
+        if(contactPhoneCtrl.text.isNotEmpty)Padding(padding:const EdgeInsets.only(top:5,right:12),child:Align(alignment:Alignment.centerRight,child:Text(contactPhoneCtrl.text,style:TextStyle(fontSize:12,color:Theme.of(ctx).colorScheme.onSurfaceVariant)))),
+        const SizedBox(height:10),
+        TextField(controller:kgCtrl,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'الوزن بالكيلو',prefixIcon:Icon(Icons.scale_outlined))),
+        const SizedBox(height:9),
+        TextField(controller:priceCtrl,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'سعر الكيلو',prefixIcon:Icon(Icons.sell_outlined))),
+        const SizedBox(height:9),
+        TextField(controller:paidCtrl,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'المبلغ المدفوع',prefixIcon:Icon(Icons.payments_outlined))),
+        const SizedBox(height:9),
+        DropdownButtonFormField<String>(isExpanded:true,initialValue:type,decoration:const InputDecoration(labelText:'نوع البيع',prefixIcon:Icon(Icons.receipt_long_outlined)),items:['نقدي','آجل'].map((x)=>DropdownMenuItem<String>(value:x,child:Text(x))).toList(),onChanged:(v)=>setDialog(()=>type=v??'نقدي')),
+        const SizedBox(height:9),
+        TextField(controller:noteCtrl,decoration:const InputDecoration(labelText:'ملاحظات',prefixIcon:Icon(Icons.notes_outlined))),
+      ]))),
+      actions:[
+        TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('إلغاء')),
+        FilledButton.icon(
+          icon:const Icon(Icons.save_outlined),
+          onPressed:()async{try{
+            if(batchId==null)throw Exception('اختر دفعة شراء');
+            if(contactNameCtrl.text.trim().isNotEmpty&&customerId==null){
+              customerId=await DB.instance.addCustomer(contactNameCtrl.text,contactPhoneCtrl.text,'');
+            }
+            final weight=double.parse(kgCtrl.text.trim()),price=int.parse(priceCtrl.text.trim()),total=(weight*price).round();
+            final paid=paidCtrl.text.trim().isEmpty?(type=='نقدي'?total:0):int.parse(paidCtrl.text.trim());
+            await DB.instance.addSale(customerId,batchId!,weight,price,paid,type,noteCtrl.text);
+            await DB.instance.setSetting('price',price.toString());
+            if(ctx.mounted)Navigator.pop(ctx);
+            if(context.mounted)showMessage(context,'تم حفظ البيع وربطه بالدفعة المحددة');
+          }catch(e){showMessage(ctx,e.toString().replaceFirst('Exception: ',''));}},
+          label:const Text('حفظ البيع'),
+        ),
+      ],
+    )));
+  }finally{
+    contactNameCtrl.dispose();contactPhoneCtrl.dispose();kgCtrl.dispose();priceCtrl.dispose();paidCtrl.dispose();noteCtrl.dispose();
+  }
 }
-
 class ReservationsPage extends StatefulWidget {
   const ReservationsPage({super.key});
   @override State<ReservationsPage> createState()=>_ReservationsPageState();
@@ -1597,7 +1721,7 @@ class _InvoicePageState extends State<InvoicePage>{
     price.dispose();paid.dispose();note.dispose();
   }
   void openInvoice(Map<String,Object?> sale)=>Navigator.push(context,MaterialPageRoute(builder:(_)=>InvoicePreview(sale:sale)));
-  void openCreditInvoiceReport()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const CreditInvoiceReportPage()));
+  void openCreditInvoiceReport()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>CreditInvoiceReportPage(batchId:widget.batchId)));
   Future<void> confirmInvoicePaid(Map<String,Object?> sale) async {
     final due=(sale['total'] as num)-(sale['paid'] as num);
     if(due<=0||sale['kind']!='آجل'||sale['customer_id']==null)return;
@@ -1637,7 +1761,7 @@ class _InvoicePageState extends State<InvoicePage>{
               else if(action=='delete'){
                 final confirmed=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('تأكيد حذف الفاتورة'),content:Text('هل تريد حذف الفاتورة ${v['invoice']}؟\nلا يمكن التراجع عن الحذف.'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('إلغاء')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),style:FilledButton.styleFrom(backgroundColor:Colors.red),child:const Text('حذف الفاتورة'))]));
                 if(confirmed!=true)return;
-                try{await DB.instance.deleteSale(v['id'] as int);if(mounted)setState(()=>future=DB.instance.sales());}catch(e){if(mounted)showMessage(context,e.toString().replaceFirst('Exception: ',''));}
+                try{await DB.instance.deleteSale(v['id'] as int);if(mounted)setState(()=>future=loadSales());}catch(e){if(mounted)showMessage(context,e.toString().replaceFirst('Exception: ',''));}
               }
             },itemBuilder:(_)=>[
               const PopupMenuItem(value:'view',child:Text('فتح تفاصيل الفاتورة')),
@@ -1653,14 +1777,15 @@ class _InvoicePageState extends State<InvoicePage>{
 
 
 class CreditInvoiceReportPage extends StatefulWidget {
-  const CreditInvoiceReportPage({super.key});
+  const CreditInvoiceReportPage({super.key,this.batchId});
+  final int? batchId;
   @override State<CreditInvoiceReportPage> createState()=>_CreditInvoiceReportPageState();
 }
 class _CreditInvoiceReportPageState extends State<CreditInvoiceReportPage> {
   late Future<List<Map<String,Object?>>> future;
-  @override void initState(){super.initState();future=DB.instance.overdueCreditInvoices();}
+  @override void initState(){super.initState();future=DB.instance.overdueCreditInvoices(batchId:widget.batchId);}
   @override Widget build(BuildContext context)=>Scaffold(
-    appBar:AppBar(title:const Text('تقرير الفواتير الآجلة')),
+    appBar:AppBar(title:Text(widget.batchId==null?'تقرير الفواتير الآجلة':'فواتير آجلة • الدفعة ${widget.batchId}')),
     body:FutureBuilder<List<Map<String,Object?>>>(
       future:future,
       builder:(context,s){
