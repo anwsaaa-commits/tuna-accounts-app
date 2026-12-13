@@ -1469,10 +1469,16 @@ Future<void> newSale(BuildContext context,{int? initialBatchId,bool onlySelected
         const SizedBox(height:8),
         TextField(
           controller:contactNameCtrl,
-          readOnly:true,
+          textInputAction:TextInputAction.next,
+          onChanged:(_){
+            // Manual name entry is supported. If the user edits a selected
+            // contact, detach the old customer ID and phone to avoid mismatch.
+            customerId=null;
+            contactPhoneCtrl.clear();
+          },
           decoration:InputDecoration(
             labelText:'اسم العميل',
-            hintText:'سيظهر اسم العميل المختار هنا',
+            hintText:'اكتب اسم العميل أو اختره من جهات الاتصال',
             prefixIcon:const Icon(Icons.person_outline),
             suffixIcon:contactNameCtrl.text.isEmpty?null:IconButton(
               tooltip:'مسح العميل',
