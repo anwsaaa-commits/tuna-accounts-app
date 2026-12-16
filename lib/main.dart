@@ -226,6 +226,34 @@ bool batchFinancialEditAllowed(num allocatedKg, num oldGross, num oldPrice, num 
   if (allocatedKg <= tolerance) return true;
   return oldGross == newGross && oldPrice == newPrice && oldNet == newNet;}
 
+String normalizeNumericInput(String raw) {
+  var value=raw.trim()
+      .replaceAll('٠','0').replaceAll('١','1').replaceAll('٢','2')
+      .replaceAll('٣','3').replaceAll('٤','4').replaceAll('٥','5')
+      .replaceAll('٦','6').replaceAll('٧','7').replaceAll('٨','8')
+      .replaceAll('٩','9')
+      .replaceAll('۰','0').replaceAll('۱','1').replaceAll('۲','2')
+      .replaceAll('۳','3').replaceAll('۴','4').replaceAll('۵','5')
+      .replaceAll('۶','6').replaceAll('۷','7').replaceAll('۸','8')
+      .replaceAll('۹','9')
+      .replaceAll('٬','').replaceAll(' ', '');
+  if (value.contains(',') && !value.contains('.')) value=value.replaceAll(',', '.');
+  else value=value.replaceAll(',', '');
+  return value;
+}
+
+double parseLocalizedDouble(String raw, String fieldName) {
+  final value=double.tryParse(normalizeNumericInput(raw));
+  if(value==null || !value.isFinite) throw Exception('أدخل $fieldName رقمًا صحيحًا، ويمكن استخدام النقطة أو الفاصلة للكسور');
+  return value;
+}
+
+int parseLocalizedInt(String raw, String fieldName) {
+  final value=int.tryParse(normalizeNumericInput(raw));
+  if(value==null) throw Exception('أدخل $fieldName بالأرقام بشكل صحيح');
+  return value;
+}
+
 String money(num value) => '${NumberFormat('#,##0', 'en').format(value)} ر.ي';
 String dateLabel(String value) => DateFormat('yyyy/MM/dd HH:mm').format(DateTime.parse(value));
 
@@ -1514,8 +1542,10 @@ Future<void> newSale(BuildContext context,{int? initialBatchId,bool onlySelected
           icon:const Icon(Icons.save_outlined),
           onPressed:()async{try{
             if(batchId==null)throw Exception('اختر دفعة شراء');
-            final weight=double.parse(kgCtrl.text.trim()),price=int.parse(priceCtrl.text.trim()),total=(weight*price).round();
-            final paid=paidCtrl.text.trim().isEmpty?(type=='نقدي'?total:0):int.parse(paidCtrl.text.trim());
+            final weight=parseLocalizedDouble(kgCtrl.text,'الوزن بالكيلو');
+            final price=parseLocalizedInt(priceCtrl.text,'سعر الكيلو');
+            final total=(weight*price).round();
+            final paid=paidCtrl.text.trim().isEmpty?(type=='نقدي'?total:0):parseLocalizedInt(paidCtrl.text,'المبلغ المدفوع');
             if(contactNameCtrl.text.trim().isNotEmpty&&customerId==null){
               customerId=await DB.instance.addCustomer(contactNameCtrl.text,contactPhoneCtrl.text,'');
             }
