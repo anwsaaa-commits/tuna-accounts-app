@@ -2610,6 +2610,36 @@ class _PrivateCostPageState extends State<PrivateCostPage> {
       noteFocus.dispose();
     }
   }
+  Future<void> confirmDeleteBatch(Map<String,Object?> batch) async {
+    final name=batch['name']?.toString().trim().isNotEmpty==true
+        ? batch['name'].toString().trim()
+        : 'دفعة رقم ${batch['id']}';
+    final confirmed=await showDialog<bool>(
+      context:context,
+      builder:(ctx)=>AlertDialog(
+        title:const Text('تأكيد حذف الدفعة بالكامل'),
+        content:Text('هل أنت متأكد من حذف «$name»؟ سيتم حذف بيانات الشراء ومصروفات هذه الدفعة نهائيًا.\n\nإذا كانت هناك مبيعات مرتبطة بها فلن يسمح النظام بالحذف حفاظًا على الفواتير وحسابات العملاء.'),
+        actions:[
+          TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('إلغاء')),
+          FilledButton(
+            onPressed:()=>Navigator.pop(ctx,true),
+            style:FilledButton.styleFrom(backgroundColor:Colors.red),
+            child:const Text('حذف الدفعة بالكامل'),
+          ),
+        ],
+      ),
+    );
+    if(confirmed!=true)return;
+    try{
+      await DB.instance.deletePrivateBatch(batch['id'] as int);
+      if(mounted){
+        setState(reloadEntries);
+        showMessage(context,'تم حذف الدفعة ومصروفاتها المرتبطة.');
+      }
+    }catch(e){
+      if(mounted)showMessage(context,e.toString().replaceFirst('Exception: ',''));
+    }
+  }
   Future<void> editEntry(Map<String,Object?> row)async{
     final batchName=TextEditingController(text:row['name']?.toString()??'');
     final gross=TextEditingController(text:(row['gross_kg'] as num).toString());
@@ -2884,7 +2914,7 @@ class _PrivateCostPageState extends State<PrivateCostPage> {
       }),
       const Divider(),const Text('سجل المشتريات',style:TextStyle(fontWeight:FontWeight.bold)),
       if(rows.isEmpty)const Padding(padding:EdgeInsets.all(18),child:Text('لم تسجل مشتريات بعد',textAlign:TextAlign.center)),
-      ...rows.map((r){final g=r['gross_kg'] as num,n=r['net_kg'] as num,pc=r['purchase_price'] as num,tc=r['total_cost'] as num;return Card(child:ListTile(title:Text('${r['name']?.toString().isNotEmpty==true?r['name']:'دفعة رقم ${r['id']}'} • ${dateLabel(r['created'] as String)}'),subtitle:Text('إجمالي: ${g.toStringAsFixed(2)} كجم • صافي: ${n.toStringAsFixed(2)} كجم • فاقد: ${(g-n).toStringAsFixed(2)} كجم\nشراء الكيلو: ${money(pc)} • الإجمالي: ${money(tc)}'),isThreeLine:true,trailing:PopupMenuButton<String>(onSelected:(action)async{if(action=='statement'){await showBatchStatement(r);}else if(action=='pdf'){await exportBatchPdf(r);}else if(action=='expense'){await addBatchExpenseDialog(r['id'] as int);}else if(action=='edit'){await editEntry(r);}else if(action=='delete'){try{await DB.instance.deletePrivateBatch(r['id'] as int);if(mounted)setState(reloadEntries);}catch(e){if(mounted)showMessage(context,e.toString().replaceFirst('Exception: ',''));}}},itemBuilder:(_)=>const [PopupMenuItem(value:'statement',child:Text('كشف الشحنة والربح')),PopupMenuItem(value:'pdf',child:Text('تصدير كشف الدفعة PDF')),PopupMenuItem(value:'expense',child:Text('إضافة مصروف للدفعة')),PopupMenuItem(value:'edit',child:Text('تعديل عملية الشراء')),PopupMenuItem(value:'delete',child:Text('حذف عملية الشراء'))],child:const Icon(Icons.more_vert))));})
+      ...rows.map((r){final g=r['gross_kg'] as num,n=r['net_kg'] as num,pc=r['purchase_price'] as num,tc=r['total_cost'] as num;return Card(child:ListTile(title:Text('${r['name']?.toString().isNotEmpty==true?r['name']:'دفعة رقم ${r['id']}'} • ${dateLabel(r['created'] as String)}'),subtitle:Text('إجمالي: ${g.toStringAsFixed(2)} كجم • صافي: ${n.toStringAsFixed(2)} كجم • فاقد: ${(g-n).toStringAsFixed(2)} كجم\nشراء الكيلو: ${money(pc)} • الإجمالي: ${money(tc)}'),isThreeLine:true,trailing:Row(mainAxisSize:MainAxisSize.min,children:[IconButton(tooltip:'حذف الدفعة بالكامل',icon:const Icon(Icons.delete_forever,color:Colors.red),onPressed:()=>confirmDeleteBatch(r)),PopupMenuButton<String>(onSelected:(action)async{if(action=='statement'){await showBatchStatement(r);}else if(action=='pdf'){await exportBatchPdf(r);}else if(action=='expense'){await addBatchExpenseDialog(r['id'] as int);}else if(action=='edit'){await editEntry(r);}},itemBuilder:(_)=>const [PopupMenuItem(value:'statement',child:Text('كشف الشحنة والربح')),PopupMenuItem(value:'pdf',child:Text('تصدير كشف الدفعة PDF')),PopupMenuItem(value:'expense',child:Text('إضافة مصروف للدفعة')),PopupMenuItem(value:'edit',child:Text('تعديل عملية الشراء'))],child:const Icon(Icons.more_vert))])));})
     ]);
   }));
 }
